@@ -1,0 +1,15 @@
+.venv/
+.runtime/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+.env.*
+*.log
+*.3mf
+*.gcode
+*.stl
+.pytest_cache/
+.ruff_cache/
+dist/
+*.egg-info/
