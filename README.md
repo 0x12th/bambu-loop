@@ -1,18 +1,20 @@
 # Bambu Loop
 
-An experimental local MCP adapter for Codex and Bambu Studio on macOS. Inspect an existing Bambu 3MF, review its geometry and slicing settings, slice with the installed Bambu Studio CLI, inspect the real G-code, and keep iterations separate from the input model.
+A local iteration workflow for Codex and Bambu Studio on macOS. Select a point on a 3D assembly, describe the change in chat, and let Codex edit the source. Loop rebuilds the scene, checks sampled intersections and compares fresh Bambu Studio slices while preserving the original print profile and layout.
 
-**Not an official Bambu Lab or OpenAI integration.** No printer, cloud, camera, or print-job tools are exposed. A future motion/annotation viewer is not integrated into this adapter yet.
+The viewer, revision tracking and CAD rebuilds are an experimental MVP. Exact slicing is also available on its own for existing Bambu 3MF projects. Bambu Loop is an independent project with no affiliation to Bambu Lab or OpenAI.
 
-## Setup
+## Start with an existing 3MF
 
-Requirements: macOS, Bambu Studio, Python 3.13 and [uv](https://docs.astral.sh/uv/).
+You need macOS, Python 3.13, [uv](https://docs.astral.sh/uv/), Codex CLI and Bambu Studio installed at its standard application path.
 
 ```sh
+git clone https://github.com/0x12th/bambu-loop.git
+cd bambu-loop
 uv sync --locked
 ```
 
-Connect it to Codex for an explicit source workspace:
+Connect a specific directory containing your project to Codex. Replace the absolute paths with your checkout and project directory.
 
 ```sh
 codex -C /absolute/path/to/3d-project \
@@ -22,58 +24,36 @@ codex -C /absolute/path/to/3d-project \
   -c 'mcp_servers.bambu_loop.tool_timeout_sec=180'
 ```
 
-Or register it in that project's trusted `.codex/config.toml`:
+Ask Codex to inspect a Bambu project, call `slice_exact_3mf`, and show a layer with `preview_exact_layer`. This path reads the original 3MF directly with the installed Bambu Studio CLI and checks that its SHA-256 stays unchanged. A geometry-only 3MF needs a print profile saved in Bambu Studio first.
 
-```toml
-[mcp_servers.bambu_loop]
-command = "/absolute/path/to/bambu-loop/run.sh"
-args = ["/absolute/path/to/3d-project"]
-startup_timeout_sec = 30
-tool_timeout_sec = 180
-```
+## Select a point and edit through chat
 
-Do not select your whole home directory. The configured source workspace is read-only to the server, paths are checked, and runtime outputs are separated by workspace under `.runtime/workspaces/` when launched with `run.sh`. The installed `bambu-loop /absolute/path/to/3d-project` command uses `~/.local/state/bambu-loop/` by default. Bambu Studio uses isolated preferences and bundled presets; networking is denied by the macOS sandbox. This is a scoped local tool, not a fully hardened security boundary. Do not expose it directly to the network.
+For a supported assembly, open the local viewer beside the conversation. Click a surface, wait for the marker, and write a request such as “Make a 3 mm through-hole here and compare the new slice.” Codex reads the validated selection through MCP, edits the real Python source and requests a rebuild.
 
-## Tools
+- [Connect a CadQuery assembly](docs/cadquery.md) through `loop.json`. This opt-in mode uses one trusted Python factory and one configured printable part.
+- [Run the PLAY v12b workflow](docs/play.md) with its project-specific mechanism and Fit and Stand layouts.
 
-| Tool | Purpose |
-| --- | --- |
-| `inspect_project` | Read model objects and original embedded settings. |
-| `preview_plate` | Render the inspected geometry and layout. |
-| `measure_object` | Measure geometry and optional cross section. |
-| `check_print_risks` | Flag potential adhesion or geometry risks (heuristic). |
-| `slice_exact_3mf` | Call Bambu Studio on the original unchanged 3MF, without rearranging it. Return SHA-256, time, filament weight, layer count and result paths. |
-| `preview_exact_layer` | Render actual extrusion paths from generated G-code; currently assumes A1's 256 × 256 mm bed. |
-| `set_experiment_setting` | Adjust a limited set of mechanical settings in memory. |
-| `save_experiment` | Write a separate 3MF; the upstream serialization may alter settings, so use the exact slicer for baseline comparisons. |
+The viewer requires a modern WebGL browser with CSS `light-dark()` and container-query support. English and Russian are selected from the browser language, with English as the fallback. Append `?lang=en` or `?lang=ru` to choose explicitly. The theme follows the system or your choice in the theme menu.
 
-Example request: "Inspect this 3MF and compare the estimated printing time and filament weight, show layer 22, and do not edit the source file."
+## What the loop checks
 
-The MCP cannot establish physical fit, load, or actual print success. Review the output and start printing manually in Bambu Studio.
+- Individual meshes and positions come from the rebuilt source. You can rotate, zoom, hide parts and inspect the configured motion.
+- A selection carries the part ID, local and world coordinates, mechanism state, source location and geometry revision. Source changes make old selections visibly stale.
+- Intersection volumes are checked at discrete positions. A reported first hit brackets a sampled transition. Short events can fall between samples.
+- A successful rebuild compares dimensions, intersections, estimated print time, filament weight and layer count. Changed plates retain the supported original layout and embedded profile, which are checked against the baseline and effective G-code settings.
+- Changed or missing inputs and outputs invalidate previous results. A failed slice cannot become the current verified result.
 
-## Upstream
+These are geometric and digital checks. Physical fit, force, play, print quality and the final diameter of a printed hole require physical validation. Inspect the result in Bambu Studio and start printing manually.
 
-The geometry and preview helpers come from [unofficial-bambu-mcp](https://github.com/danielefinocchiaro/unofficial-bambu-mcp) (MIT), pinned by Git commit in `pyproject.toml` and `uv.lock`. No copy of the upstream repository is maintained here. The adapter deliberately exposes a smaller set of tools and performs exact CLI slicing instead of reserializing the original input. Personal models, logs, printer config and runtime outputs are not included.
+## Scope and local data
 
-## Structure
+The ordinary MCP exposes [eight tools](docs/tools.md) for inspection, previews, exact slicing and separate experiments. CAD execution is enabled explicitly with `--assembly` or `--play`, and only trusted source should be used. Generic assembly mode currently supports a single printable object on a 256 × 256 mm plate and a configured vertical lift. Supported replacement layouts use translations without rotation, scaling or painting.
 
-```text
-src/bambu_loop/
-  cli.py        # Prepare isolated runtime and start the MCP
-  server.py     # Register only the eight supported tools
-  workspace.py  # Validate filesystem scope
-  project.py    # Inspect geometry and edit experimental settings
-  slicing.py    # Exact Bambu Studio invocation and G-code preview
-tests/
-  unit/
-  integration/
-pyproject.toml
-uv.lock
-```
+The MCP has read-only access to the selected source workspace. Codex edits the project copy with its own normal permissions. Runtime results go into the ignored `.runtime/` directory, separated by workspace. The launcher gives Studio isolated preferences and denies network access to the MCP process group. This scoped isolation is not a fully hardened security boundary. Select a narrow project directory and keep the viewer local.
 
-`run.sh` remains a compatibility launcher for existing project MCP configs.
+No printer, cloud, camera or print-job tools are exposed. Models, printer settings and local logs are excluded from this repository.
 
-## Verification
+## Development and evidence
 
 ```sh
 uv run --locked ruff check
@@ -81,10 +61,13 @@ uv run --locked ruff format --check
 uv run --locked pytest
 ```
 
-Run the MCP integration smoke test with an existing Bambu Studio 3MF:
+[Verification](docs/verification.md) covers real CLI and browser integration tests using your own inputs. The repository keeps a normal Python package under `src/bambu_loop/` and pins dependencies in `uv.lock`.
 
-```sh
-uv run --locked python tests/integration/smoke.py /absolute/path/to/model.3mf
-```
+Measured pilot reports are available in Russian. Their observations apply to the stated versions and inputs, and the private model files are not distributed.
 
-It checks the exposed tool set, geometry and G-code previews, real CLI slicing, rejection of out-of-workspace files, and input SHA-256 equality. Pass `--expected-grams` and `--expected-layers` for known baselines.
+- [PLAY edits and comparison with manual Codex + Bambu Studio](docs/play-pilot.md)
+- [Second assembly and the 3 mm hole](docs/assembly-pilot.md)
+- [Practical comparison with Agent 3D Workbench](docs/workbench-pilot.md)
+- [Interaction references](docs/interaction-references.md) and [related workflows](docs/workflow-comparison.md)
+
+Geometry and preview helpers use [unofficial-bambu-mcp](https://github.com/danielefinocchiaro/unofficial-bambu-mcp), pinned by commit in `pyproject.toml` and `uv.lock`. Its upstream repository is not copied into this checkout. `save_experiment` uses upstream serialization, which may change settings. Use `slice_exact_3mf` for comparisons against the original project.

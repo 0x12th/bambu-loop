@@ -1,0 +1,38 @@
+# Verification
+
+Run these commands from the repository root. Unit tests use generated fixtures. Integration tests require macOS, the installed Bambu Studio and your own model inputs. The measured pilots used Bambu Studio 02.09.02.65. Slice estimates can vary with the installed version.
+
+```sh
+uv run --locked ruff check
+uv run --locked ruff format --check
+uv run --locked pytest
+```
+
+Run the MCP integration smoke test with an existing Bambu Studio 3MF
+
+```sh
+uv run --locked python tests/integration/smoke.py /absolute/path/to/model.3mf
+```
+
+It checks the exposed tool set, geometry and G-code previews, real CLI slicing, rejection of out-of-workspace files, and input SHA-256 equality. Pass `--expected-grams` and `--expected-layers` for known baselines.
+
+For the PLAY checks, use a trusted v12b copy and the same Bambu Studio version as the pilot. The test copies only the three inputs into a temporary directory, including when repeating after the tested 8.18 mm edit. It calls the actual MCP four times to rebuild and runs Bambu CLI on the three collision-free revisions. The scripted source edits make the replay deterministic. The live Codex trial is documented separately.
+
+```sh
+uv run --locked python tests/integration/play.py /absolute/path/to/project-copy
+uv run --locked --with playwright==1.66.1 python tests/integration/play.py /absolute/path/to/project-copy --browser
+```
+
+The second command uses installed Chrome and an ephemeral Playwright dependency. It checks camera rotation, visibility, direct surface selection, clearing, live invalidation and refresh, the collision overlay and the downloaded project's SHA-256. It also checks system and manual themes, Russian and English browser locales, English fallback, URL overrides and the layout at 320 pixels.
+
+Append `--stand` to either command for an additional rebuild using a copy of the original Stand plate and the standard v12b key. The test widens a pilot hole only in the temporary key, verifies six placements and unchanged profile and layout, checks the Stand download and confirms that a subsequent source edit blocks the old file.
+
+## CadQuery assembly replay
+
+Prepare the unchanged reference directory described in the [CadQuery guide](cadquery.md) and a separate edited Python file. Set `BAMBU_LOOP_CAD_PYTHON` to the interpreter containing CadQuery.
+
+```sh
+uv run --locked python tests/integration/assembly.py /absolute/path/to/reference /absolute/path/to/edited.py
+```
+
+This test copies its inputs into a temporary workspace, builds both revisions through MCP and the real CLI, and verifies selection handoff, invalidation, the single changed part, profile, layout, effective G-code settings and the downloaded archive. It replays the supplied source edit. It does not launch a new coding agent or infer an edit from its test point.
