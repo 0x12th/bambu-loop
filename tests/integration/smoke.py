@@ -60,9 +60,13 @@ async def main():
             assert any(c.type == "image" for c in layer.content)
             with tempfile.TemporaryDirectory() as tmp:
                 outside = Path(tmp) / "outside.3mf"
-                outside.write_bytes(b"not in workspace")
+                # The same valid project must fail specifically at the workspace
+                # boundary, not because a parser happened to reject a broken file.
+                outside.write_bytes(model.read_bytes())
                 blocked = await session.call_tool("inspect_project", {"path": str(outside)})
                 assert blocked.is_error, blocked
+                assert "configured workspace" in blocked.content[0].text
+                assert str(outside) not in blocked.content[0].text
     assert sha256(model.read_bytes()).hexdigest() == before
     print("PASS: MCP tools, exact slice, image previews, workspace boundary, unchanged input")
 

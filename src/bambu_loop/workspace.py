@@ -4,6 +4,12 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from mcp.server.mcpserver.exceptions import ToolError
+
+
+class WorkspaceInputError(ToolError, ValueError):
+    """A validation error safe to report to both MCP and Python callers."""
+
 
 @dataclass(frozen=True)
 class Workspace:
@@ -27,7 +33,7 @@ class Workspace:
             or not any(candidate.is_relative_to(root) for root in roots)
             or not candidate.is_file()
         ):
-            raise ValueError(
+            raise WorkspaceInputError(
                 "Input must be an existing supported file within the configured workspace or output."
             )
         return candidate
