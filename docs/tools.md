@@ -17,9 +17,30 @@ Use `inspect_project` before the stateful preview, measurement and experiment to
 
 The opt-in [PLAY mode](play.md) adds `play_status` and `rebuild_play`. The opt-in [CadQuery mode](cadquery.md) adds `assembly_status` and `rebuild_assembly`. These modes execute trusted Python source on explicit rebuild calls. The status tools expose the latest acknowledged point through `active_selection`. A historical Pin is not an implicit edit request.
 
+## Run from source
+
+Use the checkout launcher to run with the full dependency lock or to connect a different MCP client. Install macOS Bambu Studio and uv first.
+
+```sh
+git clone https://github.com/0x12th/bambu-loop.git
+cd bambu-loop
+uv sync --locked
+./run.sh /absolute/path/to/3d-project
+```
+
+The last command starts an MCP stdio server. A client normally starts it for you. To configure one Codex session without the plugin, replace the absolute paths below.
+
+```sh
+codex -C /absolute/path/to/3d-project \
+  -c 'mcp_servers.bambu_loop.command="/absolute/path/to/bambu-loop/run.sh"' \
+  -c 'mcp_servers.bambu_loop.args=["/absolute/path/to/3d-project"]' \
+  -c 'mcp_servers.bambu_loop.startup_timeout_sec=30' \
+  -c 'mcp_servers.bambu_loop.tool_timeout_sec=180'
+```
+
 ## Project configuration
 
-As an alternative to the command-line overrides in the quick start, register the server in a trusted project's `.codex/config.toml`
+As an alternative to the command-line overrides, register the server in a trusted project's `.codex/config.toml`
 
 ```toml
 [mcp_servers.bambu_loop]

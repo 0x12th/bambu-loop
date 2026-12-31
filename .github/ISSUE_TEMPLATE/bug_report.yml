@@ -1,0 +1,42 @@
+name: Report a problem
+description: Help reproduce a viewer, plugin or slicing issue.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Use the Pocket Control example or a minimal synthetic part.
+        Keep model files, printer profiles, device IDs, private viewer links and raw logs off GitHub.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it happen?
+      options:
+        - Codex plugin installation or startup
+        - 3MF inspection or exact slicing
+        - Viewer or point selection
+        - CAD rebuild or motion check
+        - Plate comparison or download
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Include macOS, Codex CLI, Bambu Studio and the plugin version or commit.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Mention which source or settings changed. Replace personal paths with placeholders.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+      description: For slice comparisons, include the two estimates and whether the same plate and profile were used.
+    validations:
+      required: true

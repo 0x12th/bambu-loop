@@ -1,79 +1,74 @@
-# Bambu Loop
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/pocket-control.png">
+  <img src="docs/assets/pocket-control.gif" width="100%" alt="Bambu Loop. A click on a faceplate becomes a 3 mm through-hole. The cover lifts clear and the new G-code traces the hole.">
+</picture>
 
-A local iteration workflow for Codex and Bambu Studio on macOS. Select a point on a 3D assembly, describe the change in chat, and let Codex edit the source. Loop rebuilds the scene, checks sampled intersections and compares fresh Bambu Studio slices while preserving the original print profile and layout.
+<p align="center">
+  <a href="#install-in-codex"><strong>Install in Codex</strong></a> &nbsp; · &nbsp;
+  <a href="examples/pocket-control/">Try the demo</a> &nbsp; · &nbsp;
+  <a href="docs/cadquery.md">Connect your assembly</a> &nbsp; · &nbsp;
+  <a href="docs/ru.md">По-русски</a>
+</p>
 
-The viewer, revision tracking and CAD rebuilds are an experimental MVP. Exact slicing is also available on its own for existing Bambu 3MF projects. Bambu Loop is an independent project with no affiliation to Bambu Lab or OpenAI.
+**Bambu Loop gives “here” a location in your 3D model.** Click a surface in the local viewer and describe the edit in Codex. Codex changes the Python source. Loop checks the assembly, runs Bambu Studio and shows what changed on the plate.
 
-## Start with an existing 3MF
+Already have a Bambu Studio project? You can also slice the original 3MF directly and inspect the actual G-code, with no CAD setup.
 
-You need macOS, Python 3.13, [uv](https://docs.astral.sh/uv/), Codex CLI and Bambu Studio installed at its standard application path.
+## One hole, ten seconds longer
 
-```sh
-git clone https://github.com/0x12th/bambu-loop.git
-cd bambu-loop
-uv sync --locked
-```
+We clicked the faceplate of [Pocket Control](examples/pocket-control/), an eleven-part CadQuery assembly included in this repository.
 
-Connect a specific directory containing your project to Codex. Replace the absolute paths with your checkout and project directory.
+> Make a 3 mm through-hole here and compare the new slice.
 
-```sh
-codex -C /absolute/path/to/3d-project \
-  -c 'mcp_servers.bambu_loop.command="/absolute/path/to/bambu-loop/run.sh"' \
-  -c 'mcp_servers.bambu_loop.args=["/absolute/path/to/3d-project"]' \
-  -c 'mcp_servers.bambu_loop.startup_timeout_sec=30' \
-  -c 'mcp_servers.bambu_loop.tool_timeout_sec=180'
-```
+Only the faceplate changed. The cut removed **16.96 mm³** of material. Bambu Studio added walls around the hole on all 12 layers and estimated **10 seconds more** print time. Both slices used the same profile and placement.
 
-Ask Codex to inspect a Bambu project, call `slice_exact_3mf`, and show a layer with `preview_exact_layer`. This path reads the original 3MF directly with the installed Bambu Studio CLI and checks that its SHA-256 stays unchanged. A geometry-only 3MF needs a print profile saved in Bambu Studio first.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/slice-dark.png">
+  <img src="docs/assets/slice-light.png" width="100%" alt="Pocket Control after the edit. The faceplate has a new hole below the orange button. Studio estimates 17 min 59 s, previously 17 min 49 s. Both versions use 5.23 g across 12 layers.">
+</picture>
 
-## Select a point and edit through chat
+The animation combines viewer captures with a plot of layer 2 from the new G-code. Numbers are from one run on an A1 profile with a 0.4 mm nozzle and Generic PLA. Your estimates can vary. [See how to reproduce the edit](examples/pocket-control/README.md#make-an-edit).
 
-For a supported assembly, open the local viewer beside the conversation. Click a surface, wait for the marker, and write a request such as “Make a 3 mm through-hole here and compare the new slice.” Codex reads the validated selection through MCP, edits the real Python source and requests a rebuild.
+## Install in Codex
 
-- [Connect a CadQuery assembly](docs/cadquery.md) through `loop.json`. This opt-in mode uses one trusted Python factory and one configured printable part.
-- [Run the PLAY v12b workflow](docs/play.md) with its project-specific mechanism and Fit and Stand layouts.
-
-The viewer requires a modern WebGL browser with CSS `light-dark()` and container-query support. English and Russian are selected from the browser language, with English as the fallback. Append `?lang=en` or `?lang=ru` to choose explicitly. The theme follows the system or your choice in the theme menu.
-
-## What the loop checks
-
-- Individual meshes and positions come from the rebuilt source. You can rotate, zoom, hide parts and inspect the configured motion.
-- A selection carries the part ID, local and world coordinates, mechanism state, source location and geometry revision. Source changes make old selections visibly stale.
-- Intersection volumes are checked at discrete positions. A reported first hit brackets a sampled transition. Short events can fall between samples.
-- A successful rebuild compares dimensions, intersections, estimated print time, filament weight and layer count. Changed plates retain the supported original layout and embedded profile, which are checked against the baseline and effective G-code settings.
-- Changed or missing inputs and outputs invalidate previous results. A failed slice cannot become the current verified result.
-
-These are geometric and digital checks. Physical fit, force, play, print quality and the final diameter of a printed hole require physical validation. Inspect the result in Bambu Studio and start printing manually.
-
-## Scope and local data
-
-The ordinary MCP exposes [eight tools](docs/tools.md) for inspection, previews, exact slicing and separate experiments. CAD execution is enabled explicitly with `--assembly` or `--play`, and only trusted source should be used. Generic assembly mode currently supports a single printable object on a 256 × 256 mm plate and a configured vertical lift. Supported replacement layouts use translations without rotation, scaling or painting.
-
-The MCP has read-only access to the selected source workspace. Codex edits the project copy with its own normal permissions. Runtime results go into the ignored `.runtime/` directory, separated by workspace. The launcher gives Studio isolated preferences and denies network access to the MCP process group. This scoped isolation is not a fully hardened security boundary. Select a narrow project directory and keep the viewer local.
-
-No printer, cloud, camera or print-job tools are exposed. Models, printer settings and local logs are excluded from this repository.
-
-## Development and evidence
+You need **macOS**, [Bambu Studio](https://bambulab.com/en/download/studio) in Applications, [uv](https://docs.astral.sh/uv/getting-started/installation/) with `uvx` on your PATH, and a [Codex CLI](https://developers.openai.com/codex/cli/) with `codex plugin` support. Tested with Codex CLI 0.171.0.
 
 ```sh
-uv run --locked ruff check
-uv run --locked ruff format --check
-uv run --locked pytest
+codex plugin marketplace add https://github.com/0x12th/bambu-loop.git --ref main
+codex plugin add bambu-loop@bambu-loop
 ```
 
-[Verification](docs/verification.md) covers real CLI and browser integration tests using your own inputs. The repository keeps a normal Python package under `src/bambu_loop/` and pins dependencies in `uv.lock`.
+Open a **new Codex session in the folder containing your 3MF**. On first use, `uvx` fetches Python 3.13 if needed, a pinned revision of Bambu Loop and its dependencies. Try this prompt with the name of your file.
 
-Measured pilot reports are available in Russian. Their observations apply to the stated versions and inputs, and the private model files are not distributed.
+> Inspect bracket.3mf, slice the original without rearranging it, and show me layer 1. Confirm the file stayed unchanged.
 
-- [PLAY edits and comparison with manual Codex + Bambu Studio](docs/play-pilot.md)
-- [Second assembly and the 3 mm hole](docs/assembly-pilot.md)
-- [Practical comparison with Agent 3D Workbench](docs/workbench-pilot.md)
-- [Interaction references](docs/interaction-references.md) and [related workflows](docs/workflow-comparison.md)
+The plugin includes [eight MCP tools](docs/tools.md) and a skill for trusted CadQuery projects. To try point-and-edit without sharing a personal model, [build Pocket Control locally](examples/pocket-control/). For other MCP clients, [run the server from a checkout](docs/tools.md#run-from-source).
 
-Geometry and preview helpers use [unofficial-bambu-mcp](https://github.com/danielefinocchiaro/unofficial-bambu-mcp), pinned by commit in `pyproject.toml` and `uv.lock`. Its upstream repository is not copied into this checkout. `save_experiment` uses upstream serialization, which may change settings. Use `slice_exact_3mf` for comparisons against the original project.
+## From a point to a new 3MF
 
-## License
+| Step | What you can check |
+| --- | --- |
+| **Pick** | Rotate the assembly, hide parts or move the mechanism. The point carries the part ID, local and world coordinates, source location, travel and geometry revision. |
+| **Edit** | Tell Codex what to change in chat. Changing the source invalidates the old point and slice. Picking a point alone never edits a file. |
+| **Check** | Loop samples the configured motion and reports the first detected overlap and peak volume. An unresolved collision blocks slicing. |
+| **Slice** | Loop checks the supported plate layout, embedded profile and effective G-code settings against the baseline. Open **3MF** to compare dimensions, time, filament and layers, then download the verified project. |
 
-Copyright 2026 Bambu Loop contributors.
+The [CadQuery workflow](docs/cadquery.md) currently supports one printable part on one 256 × 256 mm plate with translation-only placement and a vertical lift. The [PLAY pilot](docs/play.md) has its own articulated mechanism. An arbitrary 3MF alone does not provide editable CAD source or motion.
 
-Bambu Loop is licensed under the [Apache License, Version 2.0](LICENSE). Third-party dependencies and external applications retain their own licenses.
+The viewer follows the system theme and browser language. Use `?lang=en` or `?lang=ru` to override the language. [Static preview](docs/assets/pocket-control.png) · [Light viewer](docs/assets/slice-light.png) · [Dark viewer](docs/assets/slice-dark.png)
+
+## What stays on your Mac
+
+The viewer listens on loopback. Studio runs locally with isolated preferences. The MCP and slicer process group have network access disabled. Codex uses your normal session and permissions. Review what you share with the agent and run Python factories only from trusted copies.
+
+The original 3MF is checked by SHA-256. A separate experimental export tool can change settings. Use `slice_exact_3mf` for faithful comparisons. Sampled geometry can miss contact between positions. Check physical fit, force and print quality separately. Bambu Loop has no printer controls or automatic print submission.
+
+## Development
+
+[Verification and integration tests](docs/verification.md) · [Contributing](CONTRIBUTING.md) · [Plugin setup and updates](docs/plugin.md)
+
+Pilot notes in Russian cover [manual iteration](docs/play-pilot.md), [a second assembly](docs/assembly-pilot.md), [Agent 3D Workbench](docs/workbench-pilot.md), [interaction references](docs/interaction-references.md) and [other workflows](docs/workflow-comparison.md).
+
+Bambu Loop uses [unofficial-bambu-mcp](https://github.com/danielefinocchiaro/unofficial-bambu-mcp) for geometry and preview helpers. The dependency is pinned by commit in `pyproject.toml` and `uv.lock`. This independent project is unaffiliated with Bambu Lab or OpenAI.
+
+Copyright 2026 Bambu Loop contributors. Licensed under the [Apache License, Version 2.0](LICENSE). Third-party dependencies and applications retain their own licenses.
