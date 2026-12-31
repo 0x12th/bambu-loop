@@ -12,7 +12,30 @@ from pathlib import Path
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--play",
+        action="store_true",
+        help="Enable PLAY MCP tools. Only for a trusted workspace: executes v12b/design.py and test.py.",
+    )
+    mode.add_argument(
+        "--viewer",
+        action="store_true",
+        help="Serve iteration results and point selection on loopback.",
+    )
+    mode.add_argument(
+        "--selection",
+        action="store_true",
+        help="Read the current 3D selection as JSON without running project code or Studio.",
+    )
+    parser.add_argument(
+        "--assembly",
+        action="store_true",
+        help="Use loop.json. The assembly MCP runs trusted CadQuery code on explicit rebuild.",
+    )
     args = parser.parse_args()
+    if args.play and args.assembly:
+        parser.error("Choose either --play or --assembly")
     source = args.workspace.resolve()
     home = Path.home()
     runtime_root = Path(
@@ -23,6 +46,33 @@ def main() -> None:
     if runtime_root.is_relative_to(source) or source.is_relative_to(runtime_root):
         parser.error("Select a narrower workspace, outside the runtime")
     runtime = runtime_root / "workspaces" / sha256(str(source).encode()).hexdigest()[:20]
+    if args.viewer or args.selection:
+        from .play_state import PlayState
+
+        state_class = PlayState
+        if args.assembly:
+            from .assembly import AssemblyState
+
+            state_class = AssemblyState
+        output = runtime / "output" / ("assembly" if args.assembly else "play")
+    if args.selection:
+        status = state_class(source, output).status()
+        print(
+            json.dumps(
+                {
+                    "active_selection": status["active_selection"],
+                    "stale": status["stale"] or bool((status["selection"] or {}).get("stale")),
+                    "reason": status["reason"],
+                },
+                ensure_ascii=False,
+            )
+        )
+        return
+    if args.viewer:
+        from .viewer import serve
+
+        serve(source, output, state_class)
+        return
     studio = Path(
         os.environ.get(
             "BAMBU_STUDIO_EXE", "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"
@@ -67,6 +117,7 @@ def main() -> None:
         "BAMBU_PRINTER_IP",
         "BAMBU_CLOUD_REGION",
         "PYTHONPATH",
+        "PLAY_FIT",
     ):
         env.pop(key, None)
     # Network denied; workspace read-only. This is scoped local isolation, not a complete sandbox.
@@ -80,6 +131,17 @@ def main() -> None:
     )
     os.execve(
         "/usr/bin/sandbox-exec",
-        ["/usr/bin/sandbox-exec", "-p", profile, sys.executable, "-m", "bambu_loop.server"],
+        [
+            "/usr/bin/sandbox-exec",
+            "-p",
+            profile,
+            sys.executable,
+            "-I",
+            "-B",
+            "-m",
+            "bambu_loop.server",
+            *(["--play"] if args.play else []),
+            *(["--assembly"] if args.assembly else []),
+        ],
         env,
     )

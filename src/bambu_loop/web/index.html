@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Bambu Loop</title>
+  <link rel="icon" href="loop.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="waiting">
+    <header>
+      <h1><img src="loop.svg" alt="" width="28" height="28"><span class="brand-name">Bambu Loop</span></h1>
+      <div class="scene-tabs" role="group" data-label="scene">
+        <button id="assemblyTab" aria-pressed="true" data-i18n="assembly"></button>
+        <button id="fitTab" aria-pressed="false" data-i18n="fitTab"></button>
+      </div>
+      <div class="header-actions">
+        <label class="theme-picker" data-title="theme">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>
+          <select id="theme" data-label="theme">
+            <option value="auto" data-i18n="auto"></option>
+            <option value="light" data-i18n="light"></option>
+            <option value="dark" data-i18n="dark"></option>
+          </select>
+        </label>
+        <button id="partsToggle" popovertarget="partsPanel" data-label="parts" data-title="visibility">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+          <span data-i18n="parts"></span>
+        </button>
+      </div>
+    </header>
+    <div id="partsPanel" popover>
+      <div class="row"><h2 data-i18n="parts"></h2><button id="showAll" class="link" data-i18n="showAll"></button></div>
+      <div id="parts"></div>
+      <button id="hideKey" data-title="inspectOpen" data-i18n="noCover"></button>
+    </div>
+    <div id="staleBanner" role="status" hidden><strong id="staleTitle"></strong> <span id="staleReason"></span></div>
+    <div id="stage">
+      <canvas id="canvas" data-label="canvas"></canvas>
+      <div class="model-name"><span id="modelTitle"></span> <span id="sceneName"></span></div>
+      <button id="resetView" data-label="reset" data-title="reset">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4m-8 0H4a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="4"/></svg>
+      </button>
+      <div id="marker" hidden></div>
+      <div id="selectionLabel" hidden><span id="pinDescription"></span><button id="clearPin" data-title="deselect" data-label="clearPoint"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
+      <div id="selectionMessage" role="status" aria-live="polite"></div>
+      <div id="loadError" role="alert" hidden></div>
+      <div id="gestureHint" data-i18n="hint"></div>
+    </div>
+    <div id="motion">
+      <label for="stroke"><span id="motionTitle" data-i18n="travel"></span> <output id="strokeValue" for="stroke">0.00</output> <span data-i18n="mm"></span></label>
+      <button id="rest" data-title="release" data-label="rest">0</button>
+      <input id="stroke" type="range" min="0" max="5.5" step="0.05" value="0" data-label="travelLabel">
+      <button id="pressed" data-title="fullyPress" data-label="fullTravel" data-i18n="max"></button>
+      <span id="currentHit" role="status"></span>
+    </div>
+    <div id="fitInfo" hidden><span data-i18n="shaftEnds"></span> <strong id="fitDiameters"></strong></div>
+    <nav data-label="info">
+      <button id="checksToggle" aria-expanded="false" aria-controls="checksPanel"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="11" rx="3"/><rect x="10" y="10" width="11" height="11" rx="3"/></svg><span data-i18n="collisions"></span> <span id="collisionCount">—</span></button>
+      <button id="historyToggle" aria-expanded="false" aria-controls="historyPanel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg><span data-i18n="pins"></span> <span id="pinCount">0</span></button>
+      <button id="resultsToggle" aria-expanded="false" aria-controls="resultsPanel">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+        3MF
+      </button>
+    </nav>
+    <section class="panel" id="checksPanel" data-label="motionCheck" hidden>
+      <div id="collisions"></div>
+      <p id="checkInfo" class="muted" data-i18n="standCheck"></p>
+      <p id="checkLimits" class="muted" data-i18n="standLimits"></p>
+      <div class="row"><small id="revisionLabel"></small><button class="link" id="refresh" data-i18n="refresh"></button></div>
+    </section>
+    <section class="panel" id="historyPanel" data-label="historyLabel" hidden><div id="selectionDetails"></div><div id="pins"></div></section>
+    <section class="panel" id="resultsPanel" data-label="results" hidden>
+      <section id="standPanel" hidden>
+        <div class="row"><h2 data-i18n="standTitle"></h2><span id="standState"></span></div>
+        <div id="standResult" role="status"></div>
+        <div id="standMetrics" class="metric-grid"></div>
+        <details><summary data-i18n="standDetails"></summary><div id="standChanges"></div></details>
+      </section>
+      <div class="row"><h2 id="plateTitle" data-i18n="fitTitle"></h2><span id="comparisonState"></span></div>
+      <div id="fitResult"></div>
+      <div id="comparison"></div>
+      <details><summary id="plateDetails" data-i18n="fitDetails"></summary><div id="profileEvidence"></div></details>
+      <details id="dimensionDetails"><summary data-i18n="dimensions"></summary><div id="dimensions"></div></details>
+    </section>
+  </main>
+  <script src="i18n.js"></script>
+  <script src="geometry.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

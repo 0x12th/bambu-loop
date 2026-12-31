@@ -1,11 +1,15 @@
 [project]
 name = "bambu-loop"
 version = "0.1.0"
-description = "Local MCP adapter for Bambu Studio: exact 3MF slicing and preview."
+description = "Local MCP tools for 3D assembly review and exact 3MF slicing with Bambu Studio."
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "manifold3d==4.0.0",
     "mcp==2.4.1",
+    "numpy==2.6.0",
+    "scipy==1.18.1",
+    "trimesh==5.2.6",
     "unofficial-bambu-mcp @ git+https://github.com/danielefinocchiaro/unofficial-bambu-mcp@980087b6c870da1f36054ad30eede7030871b309",
 ]
 
@@ -21,6 +25,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/bambu_loop"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/bambu_loop", "/tests", "/docs", "/README.md", "/pyproject.toml", "/run.sh", "/uv.lock", "/.python-version"]
 
 [tool.hatch.metadata]
 allow-direct-references = true
