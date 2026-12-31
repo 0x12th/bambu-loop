@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Rotate a real CadQuery assembly, reveal a 3 mm hole and compare both Bambu Studio slices in your browser.">
+  <meta name="description" content="Find out why a wider knob traps the faceplate, inspect the redesigned vents and compare real Bambu Studio slices.">
   <title>Bambu Loop · Pocket Control</title>
   <link rel="icon" href="loop.svg">
-  <link rel="stylesheet" href="demo.css">
+  <link rel="stylesheet" href="demo.css?v=2">
   <script defer src="geometry.js"></script>
   <script defer src="renderer.js"></script>
-  <script defer src="demo.js"></script>
+  <script defer src="demo.js?v=2"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
@@ -55,69 +55,77 @@
         <canvas id="canvas" tabindex="0" data-label="rotate"></canvas>
         <canvas id="paths" tabindex="0" data-label="pan" hidden></canvas>
         <p id="status" role="status" hidden>Loading Pocket Control…</p>
-        <noscript><a href="https://github.com/0x12th/bambu-loop#one-hole-ten-seconds-longer">Enable JavaScript to interact, or view the recorded edit on GitHub.</a></noscript>
+        <noscript><a href="https://github.com/0x12th/bambu-loop#the-panel-that-wouldnt-come-off">Enable JavaScript to interact, or view the recorded edit on GitHub.</a></noscript>
         <div class="tools">
           <button id="reset" data-label="fit"><svg><use href="#fit"/></svg></button>
           <button id="plus" data-label="plus"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
           <button id="minus" data-label="minus"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
         </div>
         <button id="marker" hidden>
-          <span class="point"></span>
-          <span class="bubble"><span data-t="see">See edit</span><svg><use href="#arrow"/></svg></span>
+
+          <span class="bubble"><span data-t="see">Show fix</span><svg><use href="#arrow"/></svg></span>
         </button>
       </div>
       <div class="comparison">
         <div class="switch" role="group" data-label="version">
-          <button id="before" aria-pressed="true" data-t="before">Before</button>
-          <button id="after" aria-pressed="false" data-t="after">After</button>
+          <button id="stock" aria-pressed="false" data-t="stock">Original</button>
+          <button id="jam" aria-pressed="true" data-t="jam">Wider knob</button>
+          <button id="fixed" aria-pressed="false" data-t="fixed">New panel</button>
         </div>
       </div>
       <div class="controls">
-        <label id="lift">
-          <span data-t="lift">Lift faceplate</span>
-          <input type="range" min="0" value="0" id="travel" step="1">
-          <output for="travel"></output>
-        </label>
-        <div id="legend" hidden>
-          <span data-t="infill">Fill</span><span data-t="walls">Walls</span><span data-t="new">New walls</span>
+        <div id="lift">
+          <button id="play" data-label="play" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4 20 12 7 20Z"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg>
+          </button>
+          <div class="sweep">
+            <div class="readout">
+              <label for="travel"><span data-t="lift">Lift</span> <output for="travel"></output></label>
+              <span><span data-t="overlap">Overlap</span> <strong id="volume"></strong></span>
+            </div>
+            <div class="track">
+              <svg id="chart" viewBox="0 0 110 24" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+              <input type="range" min="0" value="0" id="travel" step="1">
+            </div>
+          </div>
         </div>
+        <div id="legend" hidden><span data-t="paths">Extrusion paths · Layer 2 of 12 · Z = 0.40 mm</span></div>
       </div>
     </section>
     <aside>
       <section>
-        <div class="eyebrow"><span class="dot"></span><span data-t="part">Faceplate</span> <span class="sep">/</span> model.py</div>
-        <h1><span data-t="edit">Make a 3 mm through-hole</span> <em data-t="here">here.</em></h1>
-        <p data-t="intro">Codex used the marked point to cut the faceplate. The other ten parts stayed the same.</p>
+        <div class="eyebrow"><span class="dot"></span><span id="part"></span></div>
+        <h1><span id="headline"></span> <em id="accent"></em></h1>
+        <p id="intro"></p>
+        <div id="jump">
+          <button id="first"><span data-t="first">First overlap</span><strong></strong></button>
+          <button id="peak"><span data-t="peak">Peak</span><strong></strong></button>
+        </div>
+        <p id="check"><svg><use href="#tick"/></svg><span></span></p>
         <details>
           <summary><svg><use href="#code"/></svg><span data-t="diff">View source change</span><svg><use href="#chevron"/></svg></summary>
-          <pre><code>opening = (
-    cq.Workplane("XY")
-    .center(-18.542045, -15.369122)
-    .circle(1.5).extrude(6)
-)
-plate = plate.cut(
-    opening.translate((0, 0, 11))
-)</code></pre>
-          <a class="subtle" href="https://github.com/0x12th/bambu-loop/blob/main/examples/pocket-control/model.py#L37"><span data-t="source">Original model.py</span><svg><use href="#out"/></svg></a>
+          <pre><code id="source"></code></pre>
+          <a class="subtle" href="https://github.com/0x12th/bambu-loop/blob/main/examples/pocket-control/model.py"><span data-t="source">Open model.py</span><svg><use href="#out"/></svg></a>
         </details>
       </section>
       <section class="stats">
         <h2>Bambu Studio <span id="delta"></span></h2>
         <p class="meta" data-t="profile">A1 · 0.4 mm · Generic PLA</p>
         <table>
-          <thead><tr><th data-t="metric">Estimate</th><th data-t="before">Before</th><th data-t="after">After</th></tr></thead>
+          <thead><tr><th data-t="metric">Faceplate</th><th data-t="stock">Original</th><th data-t="fixed">New panel</th></tr></thead>
           <tbody>
             <tr><th data-t="time">Print time</th><td></td><td></td></tr>
             <tr><th data-t="grams">Filament</th><td></td><td></td></tr>
             <tr><th data-t="layers">Layers</th><td></td><td></td></tr>
           </tbody>
         </table>
-        <p id="check"><svg><use href="#tick"/></svg><span></span></p>
+        <p id="blocked" data-t="blocked">Loop blocked slicing for the wider knob with the original panel.</p>
         <button class="link" id="toggle"><span></span><svg><use href="#arrow"/></svg></button>
       </section>
       <footer>
         <p id="noGL" hidden data-t="noGL">3D needs WebGL. You can still compare the toolpaths.</p>
-        <p data-t="disclosure">This demo replays two local builds with the same print profile and layout. Editing and slicing run on your Mac.</p>
+        <p data-t="disclosure">Three recorded builds, one print profile and layout. Lift is a sampled geometry check. Physical fit still needs testing.</p>
         <a class="subtle" href="https://github.com/0x12th/bambu-loop/tree/main/examples/pocket-control"><span data-t="guide">Run the example locally</span><svg><use href="#out"/></svg></a>
       </footer>
     </aside>

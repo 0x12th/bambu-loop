@@ -3,17 +3,50 @@ const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const { createHash } = require("node:crypto");
 
-function checkHole(data) {
+function checkServiceGeometry(data) {
   require("../../src/bambu_loop/web/geometry.js");
   const G = globalThis.LoopGeometry;
-  const plate = data.parts.faceplate;
-  const meshes = Object.fromEntries([plate.mesh, data.afterMesh].map(id => [id, G.readSTL(data.meshes[id])]));
-  const hit = (mesh, radius) => G.pick(
-    [data.pin[0] + radius, data.pin[1], 40], [0, 0, -1], {faceplate: {...plate, mesh}}, meshes);
-  assert.ok(hit(plate.mesh, 0));
-  assert.equal(hit(data.afterMesh, 0), null);
-  assert.equal(hit(data.afterMesh, 1.49), null);
-  assert.ok(hit(data.afterMesh, 1.51));
+  const original = data.parts.faceplate;
+  const fixed = data.replacements.fixed.faceplate;
+  const meshes = Object.fromEntries([original.mesh, fixed.mesh].map(id => [id, G.readSTL(data.meshes[id])]));
+  const hit = plate => G.pick([27, 0, 40], [0, 0, -1], {faceplate: plate}, meshes);
+  assert.ok(hit(original), "The original panel extends beneath the wider grip");
+  assert.equal(hit(fixed), null, "The new opening clears the grip at a 10 mm radius");
+  // Sample the centre of every radial slot in both the geometry and the printed layer.
+  for (let angle = 54; angle <= 126; angle += 12) {
+    for (const sign of [-1, 1]) {
+      const a = angle * sign * Math.PI / 180;
+      const x = 17 + 15.5 * Math.cos(a), y = 15.5 * Math.sin(a);
+      assert.equal(G.pick([x, y, 40], [0, 0, -1], {faceplate: fixed}, meshes), null);
+      const distance = Math.min(...data.fixed.paths.map(([u, v, s, t]) => {
+        const dx = s - u, dy = t - v;
+        const f = G.clamp(((x - u) * dx + (y - v) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+        return Math.hypot(u + dx * f - x, v + dy * f - y);
+      }));
+      assert.ok(distance > .67 && distance < 1.1, "Layer 2 must trace the open slot");
+    }
+  }
+  const slot = (length, width) => (length - width) * width + Math.PI * (width / 2) ** 2;
+  const ventGain = 14 * slot(4.8, 1.35) - 3 * slot(15, 1.2);
+  const boreGain = Math.PI * (11.6 ** 2 - 8.7 ** 2);
+  assert.ok(Math.abs((data.stock.volume - data.fixed.volume) / 2.4 - boreGain - ventGain) < 1e-5);
+  assert.deepEqual(data.replacements.jam.knob, data.replacements.fixed.knob);
+  assert.equal(data.replacements.jam.faceplate, undefined);
+  assert.equal(data.contacts.length, data.lift.length);
+  assert.equal(data.contacts[0], 0);
+  assert.equal(data.contacts.at(-1), 0);
+  assert.equal(data.lift[data.contacts.findIndex(volume => volume > 0)][0], 1.05);
+  const peak = Math.max(...data.contacts);
+  assert.equal(data.lift[data.contacts.indexOf(peak)][0], 2.6);
+  assert.equal(data.contactMesh.index, data.contacts.indexOf(peak));
+  assert.ok(peak > 201 && peak < 202);
+  const overlay = Buffer.from(data.contactMesh.triangles_f32, "base64");
+  assert.ok(overlay.length > 0 && overlay.length % 36 === 0);
+  assert.equal(data.stock.overlaps, 0);
+  assert.equal(data.fixed.overlaps, 0);
+  assert.equal(data.jam, undefined, "The obstructed variant has no published slice");
+  assert.deepEqual([data.stock.seconds, data.fixed.seconds], [1070, 1142]);
+  assert.notDeepEqual(data.stock.paths, data.fixed.paths);
 }
 
 async function smoke() {
@@ -47,18 +80,55 @@ async function smoke() {
         return createHash("sha256").update(await page.locator(selector).screenshot()).digest("hex");
       };
       const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-      const response = page.waitForResponse(r => r.url().endsWith("/pocket.json"));
+      const volume = async () => parseFloat((await page.locator("#volume").innerText()).replace(",", "."));
+      const response = page.waitForResponse(r => new URL(r.url()).pathname.endsWith("/pocket.json"));
       await page.goto(base.href);
-      if (width === 1360) checkHole(await (await response).json());
+      if (width === 1360) checkServiceGeometry(await (await response).json());
       await page.locator("#marker").waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), locale.slice(0, 2));
+      assert.equal(await page.locator("#jam").getAttribute("aria-pressed"), "true");
+      assert.equal(await page.locator("#travel").inputValue(), "52");
       assert.ok(await fits());
-      assert.deepEqual(await page.locator("tbody tr:first-child td").allTextContents(), ["17:49", "17:59"]);
-      await snap("before");
+      assert.deepEqual(await page.locator("tbody tr:first-child td").allTextContents(), ["17:50", "19:02"]);
+      assert.ok(await volume() > 201);
+      assert.ok(await page.locator("#chart").isVisible());
+      await snap("obstructed");
+
+      // Read the buffer in the same animation frame as the peak overlay is drawn.
+      assert.ok(await page.locator("#canvas").evaluate(canvas => {
+        document.getElementById("peak").click();
+        return new Promise(resolve => requestAnimationFrame(() => {
+          const gl = canvas.getContext("webgl");
+          const data = new Uint8Array(canvas.width * canvas.height * 4);
+          gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, data);
+          let red = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i] > 150 && data[i + 1] < data[i] * .23 && data[i + 2] < data[i] * .12 && data[i + 3] > 200) red++;
+          }
+          resolve(red > 20);
+        }));
+      }), "The actual overlap surface must be visibly red");
+      await page.locator("#travel").press("Home");
+      assert.equal(await volume(), 0);
+      await page.locator("#travel").press("End");
+      assert.equal(await volume(), 0);
+      if (width === 1360) {
+        await page.locator("#travel").press("Home");
+        await page.click("#play");
+        await page.waitForFunction(() => document.getElementById("travel").value === "21"
+          && document.getElementById("play").getAttribute("aria-pressed") === "false");
+        assert.ok(await volume() > 0);
+        await snap("first-contact");
+      }
+      await page.click("#peak");
+      assert.equal(await page.locator("#travel").inputValue(), "52");
       await page.click("#marker");
-      assert.equal(await page.locator("#after").getAttribute("aria-pressed"), "true");
+      assert.equal(await page.locator("#fixed").getAttribute("aria-pressed"), "true");
+      assert.equal(await page.locator("#travel").inputValue(), "52");
+      assert.equal(await volume(), 0);
       await page.locator("#marker").waitFor({state: "hidden"});
-      await snap("after");
+      assert.ok(await page.locator("#chart").isHidden());
+      await snap("fixed");
       const original = await hash("#canvas");
       await page.locator("#canvas").press("ArrowLeft");
       assert.notEqual(await hash("#canvas"), original);
@@ -67,18 +137,22 @@ async function smoke() {
       await page.locator("#travel").press("End");
       assert.match(await page.locator("output").innerText(), /^5[.,]50/);
       assert.notEqual(await hash("#canvas"), original);
+      if (width === 1360) {
+        for (const id of ["fixed", "stock"]) {
+          await page.click("#" + id);
+          await page.locator("#travel").press("Home");
+          await page.click("#play");
+          await page.waitForFunction(() => document.getElementById("travel").value === "110"
+            && document.getElementById("play").getAttribute("aria-pressed") === "false");
+          assert.equal(await volume(), 0);
+        }
+      }
+      await page.click("#fixed");
       await page.click("#slice");
+      assert.ok(await page.locator("#jam").isHidden());
       const changed = await hash("#paths");
       await snap("paths");
-      // The material around the new cut is highlighted in both colour schemes.
-      assert.ok(await page.locator("#paths").evaluate(canvas => {
-        const {data} = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
-        for (let i = 0; i < data.length; i += 4) {
-          if (data[i] > 170 && data[i] - data[i + 1] > 75 && data[i + 3] > 200) return true;
-        }
-        return false;
-      }));
-      await page.click("#before");
+      await page.click("#stock");
       assert.notEqual(await hash("#paths"), changed);
       await page.click("#model");
       await page.click("summary");
@@ -102,12 +176,14 @@ async function smoke() {
     await fallback.locator("#noGL").waitFor();
     assert.equal(await fallback.locator("html").getAttribute("lang"), "ru");
     assert.ok(await fallback.locator("#model").isDisabled());
-    await fallback.click("#after");
+    assert.equal(await fallback.locator("#fixed").getAttribute("aria-pressed"), "true");
+    assert.ok(await fallback.locator("#paths").isVisible());
+    await fallback.click("#stock");
     assert.ok(await fallback.locator("#paths").isVisible());
     await fallback.close();
 
     const failure = await browser.newPage({locale: "en-US"});
-    await failure.route("**/pocket.json", route => route.fulfill({status: 404}));
+    await failure.route(url => url.pathname.endsWith("/pocket.json"), route => route.fulfill({status: 404}));
     await failure.goto(base.href);
     await failure.getByText("Could not load the sample. Reload to retry.").waitFor();
     await failure.click("#language");

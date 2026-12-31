@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/pocket-control.png">
-  <img src="docs/assets/pocket-control.gif" width="100%" alt="Bambu Loop. A click on a faceplate becomes a 3 mm through-hole. The cover lifts clear and the new G-code traces the hole.">
+  <img src="docs/assets/pocket-control.gif" width="100%" alt="Bambu Loop. A wider knob traps the faceplate midway through a lift. A redesigned panel clears the rim and keeps the vents.">
 </picture>
 
 <p align="center">
@@ -14,20 +14,28 @@
 
 Already have a Bambu Studio project? You can also slice the original 3MF directly and inspect the actual G-code, with no CAD setup.
 
-## One hole, ten seconds longer
+## The panel that wouldn't come off
 
-[Open Pocket Control in your browser](https://0x12th.github.io/bambu-loop/) and click the orange pin. Rotate the assembly, lift the faceplate or switch to **G-code** to compare layer 2. The demo replays two local builds of the [included CadQuery example](examples/pocket-control/).
+A 22 mm knob fits the [Pocket Control enclosure](examples/pocket-control/) at rest. The faceplate also clears it at full lift. **Between those two positions, the panel catches under the rim.**
 
-> Make a 3 mm through-hole here and compare the new slice.
+[Try the lift in your browser](https://0x12th.github.io/bambu-loop/). Press **▶** to stop at the first detected overlap. Drag the slider to inspect the rest of the path. **Show fix** keeps the same camera and lift so you can compare the redesigned panel at the point of failure.
 
-Only the faceplate changed. The cut removed **16.96 mm³** of material. Bambu Studio added walls around the hole on all 12 layers and estimated **10 seconds more** print time. Both slices used the same profile and placement.
+> Keep the new knob. Make the faceplate removable without taking the knob off. Preserve the mounting envelope and at least the original vent area.
+
+Simply widening the opening would cut into the lowest vent. Codex moved the slots into two arcs and gave the rim 0.6 mm of radial clearance. The case, display and switches stayed in place.
+
+| Build | Lift check, 111 positions | Studio estimate for the faceplate |
+| --- | --- | --- |
+| Original 15 mm knob | No overlap detected | 17:50 · 5.23 g · 12 layers |
+| Wider knob, original panel | First overlap at 1.05 mm, peak 201.80 mm³ | Slicing blocked |
+| Wider knob, revised panel | No overlap detected | 19:02 · 4.83 g · 12 layers |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/slice-dark.png">
-  <img src="docs/assets/slice-light.png" width="100%" alt="Pocket Control after the edit. The faceplate has a new hole below the orange button. Studio estimates 17 min 59 s, previously 17 min 49 s. Both versions use 5.23 g across 12 layers.">
+  <img src="docs/assets/slice-light.png" width="100%" alt="The redesigned panel lifted by 5.5 mm. Two arcs of vents surround the wider knob.">
 </picture>
 
-The animation combines viewer captures with a plot of layer 2 from the new G-code. Numbers are from one run on an A1 profile with a 0.4 mm nozzle and Generic PLA. Your estimates can vary. [See how to reproduce the edit](examples/pocket-control/README.md#make-an-edit).
+Both slices used the same placement and A1 profile with a 0.4 mm nozzle and Generic PLA. The revision saves **0.40 g** and adds **1 min 12 s**. The browser replays recorded builds and actual layer 2 extrusion paths. [Reproduce the check with Codex and Bambu Studio](examples/pocket-control/README.md#make-an-edit).
 
 ## Install in Codex
 

@@ -2,7 +2,7 @@
 
 A small desktop control enclosure for trying the complete Bambu Loop workflow. The original CadQuery source creates a 64 × 44 mm faceplate, enclosure, display, knob, buttons and feet as eleven separate parts. The faceplate lifts along +Z for the sampled intersection check. The electronic parts are simplified geometric envelopes.
 
-[Explore both versions in your browser](https://0x12th.github.io/bambu-loop/) or follow the steps below to make your own edit in Codex.
+[Explore all three builds in your browser](https://0x12th.github.io/bambu-loop/) or follow the steps below to make your own edit in Codex.
 
 ## Prepare a project
 
@@ -28,11 +28,14 @@ With the [Codex plugin](../../docs/plugin.md) installed, open the prepared copy 
 codex -C "$project" "Use Bambu Loop to build this trusted Pocket Control example and open its viewer. Use the CadQuery interpreter at $PWD/.runtime/cad/bin/python."
 ```
 
-Once the baseline appears, click the faceplate just below the orange button. Wait for the marker.
+Start with the unmodified model. The printed part is the faceplate. The knob, case and controls provide assembly geometry.
 
-> Make a 3 mm through-hole here and compare the new slice.
+1. Click the knob in the local viewer and ask Codex to set `WIDE_KNOB = True` in the copy of `model.py`, leave `SERVICE_PANEL = False` and rebuild. The grip grows from 15 to 22 mm across. Both endpoints of the lift are clear. A collision between those endpoints blocks slicing.
+2. Scrub the lift. The first sampled overlap is at 1.05 mm. At 2.60 mm the shared volume reaches 201.80 mm³. The surface shown in red at that position is the computed intersection.
+3. Pick the faceplate and ask Codex to keep the larger knob, enable `SERVICE_PANEL` and rebuild. Leave the knob installed while testing the full 5.5 mm lift.
+4. Compare the new **3MF** with the original baseline. The blocked build has no slice. Time and filament estimates depend on your version and presets.
 
-The hole is created by editing the Python source. There is no preset hole in the example. Compare the updated plate under **3MF**. In the recorded run only the faceplate changed, with a volume reduction of 16.96 mm³. The time estimate went from 17 min 49 s to 17 min 59 s. Your click, mesh tessellation and Studio version can change the result.
+The source includes both designs for repeatability. With the new panel, the opening radius is 11.6 mm. Keeping the original slots would merge the opening with the lowest vent. Fourteen rounded slots in two arcs give 85.24 mm² of nominal open area, up from 53.07 mm². This geometric comparison makes no prediction about airflow.
 
 ## Alternative setup with the checkout launcher
 
@@ -45,6 +48,6 @@ export BAMBU_LOOP_CAD_PYTHON="$PWD/.runtime/cad/bin/python"
 
 Leave the viewer running. Follow the [CadQuery connection guide](../../docs/cadquery.md#open-the-viewer-and-connect-codex) to connect Codex to the same project and interpreter. Ask Codex to run `rebuild_assembly` before editing, then click a clear area of the faceplate and describe a change in chat.
 
-For example, ask “Make a 3 mm through-hole here and compare the new slice.” Codex reads the selected point, edits `model.py` and rebuilds the actual geometry and print plate. Open **3MF** in the viewer to compare the freshly sliced versions and download the result.
+Use the same sequence of edits above. In either setup the source change invalidates the old selection. Pick a fresh point in the new geometry before asking for the next change.
 
 This folder contains source and display settings. The [browser demo](../../demo/) includes a separate recording of the example. Colours identify parts in the viewer and do not select print filaments. The intersection check samples 111 vertical positions over 5.5 mm. Printed dimensions, physical fit and operation still require a physical test.
