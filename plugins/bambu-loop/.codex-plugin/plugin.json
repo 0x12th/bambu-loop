@@ -1,6 +1,6 @@
 {
   "name": "bambu-loop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Inspect a 3MF, change a part at a selected point and compare real Bambu Studio slices on macOS.",
   "author": {
     "name": "Bambu Loop contributors"
