@@ -1,0 +1,20 @@
+{
+  "name": "bambu-loop",
+  "interface": {
+    "displayName": "Bambu Loop"
+  },
+  "plugins": [
+    {
+      "name": "bambu-loop",
+      "source": {
+        "source": "local",
+        "path": "./plugins/bambu-loop"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

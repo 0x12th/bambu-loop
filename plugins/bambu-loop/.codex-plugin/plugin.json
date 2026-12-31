@@ -1,0 +1,27 @@
+{
+  "name": "bambu-loop",
+  "version": "0.1.0",
+  "description": "Inspect a 3MF, change a part at a selected point and compare real Bambu Studio slices on macOS.",
+  "author": {
+    "name": "Bambu Loop contributors"
+  },
+  "homepage": "https://github.com/0x12th/bambu-loop",
+  "repository": "https://github.com/0x12th/bambu-loop",
+  "license": "Apache-2.0",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Bambu Loop",
+    "shortDescription": "Inspect 3MF projects and verify 3D edits in Bambu Studio",
+    "longDescription": "Point at a part in the local viewer, edit its CadQuery source with Codex, and compare slices on the original print profile. Requires macOS, uv and Bambu Studio.",
+    "developerName": "Bambu Loop contributors",
+    "category": "Productivity",
+    "brandColor": "#00873C",
+    "logo": "./assets/loop.svg",
+    "defaultPrompt": [
+      "Inspect the 3MF in this project and show its original print settings.",
+      "Slice my original 3MF and preview the first layer without changing it.",
+      "Open the Bambu Loop viewer for this trusted CadQuery copy."
+    ]
+  }
+}
