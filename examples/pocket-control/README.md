@@ -2,6 +2,8 @@
 
 A small desktop control enclosure for trying the complete Bambu Loop workflow. The original CadQuery source creates a 64 × 44 mm faceplate, enclosure, display, knob, buttons and feet as eleven separate parts. The faceplate lifts along +Z for the sampled intersection check. The electronic parts are simplified geometric envelopes.
 
+[Explore both versions in your browser](https://0x12th.github.io/bambu-loop/) or follow the steps below to make your own edit in Codex.
+
 ## Prepare a project
 
 You need macOS, Bambu Studio at its standard application path and uv. Start with a new checkout or skip the first two commands if you are already in the repository root.
@@ -45,4 +47,4 @@ Leave the viewer running. Follow the [CadQuery connection guide](../../docs/cadq
 
 For example, ask “Make a 3 mm through-hole here and compare the new slice.” Codex reads the selected point, edits `model.py` and rebuilds the actual geometry and print plate. Open **3MF** in the viewer to compare the freshly sliced versions and download the result.
 
-The repository contains only source and display settings for this example. Colours identify parts in the viewer and do not select print filaments. The intersection check samples 111 vertical positions over 5.5 mm. Printed dimensions, physical fit and operation still require a physical test.
+This folder contains source and display settings. The [browser demo](../../demo/) includes a separate recording of the example. Colours identify parts in the viewer and do not select print filaments. The intersection check samples 111 vertical positions over 5.5 mm. Printed dimensions, physical fit and operation still require a physical test.

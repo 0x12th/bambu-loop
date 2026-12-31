@@ -4,8 +4,8 @@
 </picture>
 
 <p align="center">
-  <a href="#install-in-codex"><strong>Install in Codex</strong></a> &nbsp; · &nbsp;
-  <a href="examples/pocket-control/">Try the demo</a> &nbsp; · &nbsp;
+  <a href="https://0x12th.github.io/bambu-loop/"><strong>Try the live demo</strong></a> &nbsp; · &nbsp;
+  <a href="#install-in-codex">Install in Codex</a> &nbsp; · &nbsp;
   <a href="docs/cadquery.md">Connect your assembly</a> &nbsp; · &nbsp;
   <a href="docs/ru.md">По-русски</a>
 </p>
@@ -16,7 +16,7 @@ Already have a Bambu Studio project? You can also slice the original 3MF directl
 
 ## One hole, ten seconds longer
 
-We clicked the faceplate of [Pocket Control](examples/pocket-control/), an eleven-part CadQuery assembly included in this repository.
+[Open Pocket Control in your browser](https://0x12th.github.io/bambu-loop/) and click the orange pin. Rotate the assembly, lift the faceplate or switch to **G-code** to compare layer 2. The demo replays two local builds of the [included CadQuery example](examples/pocket-control/).
 
 > Make a 3 mm through-hole here and compare the new slice.
 

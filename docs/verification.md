@@ -1,6 +1,6 @@
 # Verification
 
-Run these commands from the repository root. Unit tests use generated fixtures. Integration tests require macOS, Bambu Studio and suitable inputs. You can generate the [Pocket Control example](../examples/pocket-control/) locally for the 3MF and plugin checks. The measured pilots used Bambu Studio 02.09.02.65. Slice estimates can vary with the installed version.
+Run these commands from the repository root. Unit tests use generated fixtures. The [static demo test](../demo/README.md) runs without a slicer. The local slicing tests require macOS, Bambu Studio and suitable inputs. You can generate the [Pocket Control example](../examples/pocket-control/) locally for the 3MF and plugin checks. The measured pilots used Bambu Studio 02.09.02.65. Slice estimates can vary with the installed version.
 
 ```sh
 uv run --locked ruff check

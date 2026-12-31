@@ -38,76 +38,14 @@
   let selectionBusy = false, queuedSelection, sendingSelection = null, selectionEpoch = 0, selectionError = "", restoredSelection = false;
   let angle = -Math.PI * .29, elevation = .7, distance = 160, target = [0, 0, 17];
   let refreshPending = false, disposed = false, lastStateText = null;
-  const vertices = {}, buffers = {};
-  let program, uniforms, positionAttribute, normalAttribute, contactBuffer;
+  let renderer, vertices = {};
 
   function showError(text) {
     $("loadError").textContent = text;
     $("loadError").hidden = false;
   }
 
-  function shader(type, source) {
-    const item = gl.createShader(type);
-    gl.shaderSource(item, source);
-    gl.compileShader(item);
-    if (!gl.getShaderParameter(item, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(item));
-    return item;
-  }
-
-  function initializeWebGL() {
-    program = gl.createProgram();
-    gl.attachShader(program, shader(gl.VERTEX_SHADER, `
-      attribute vec3 position, normal;
-      uniform mat4 model, view, projection;
-      varying vec3 surfaceNormal;
-      void main() {
-        gl_Position = projection * view * model * vec4(position, 1.0);
-        surfaceNormal = mat3(model) * normal;
-      }
-    `));
-    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
-      precision mediump float;
-      uniform vec3 color;
-      varying vec3 surfaceNormal;
-      void main() {
-        vec3 n = normalize(surfaceNormal);
-        float light = .51 + .36 * max(dot(n, normalize(vec3(.4, -.6, 1.))), 0.)
-          + .13 * abs(dot(n, normalize(vec3(-.6, .4, .5))));
-        gl_FragColor = vec4(color * light, 1.);
-      }
-    `));
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-    gl.useProgram(program);
-    uniforms = Object.fromEntries(["model", "view", "projection", "color"].map(name => [name, gl.getUniformLocation(program, name)]));
-    positionAttribute = gl.getAttribLocation(program, "position");
-    normalAttribute = gl.getAttribLocation(program, "normal");
-    gl.enableVertexAttribArray(positionAttribute);
-    gl.enableVertexAttribArray(normalAttribute);
-    gl.enable(gl.DEPTH_TEST);
-    contactBuffer = gl.createBuffer();
-    gl.clearColor(0, 0, 0, 0);
-  }
-
-  function installMeshes(meshes) {
-    for (const buffer of Object.values(buffers)) gl.deleteBuffer(buffer);
-    for (const key of Object.keys(buffers)) delete buffers[key];
-    for (const key of Object.keys(vertices)) delete vertices[key];
-    for (const [id, mesh] of Object.entries(meshes)) {
-      const points = G.readSTL(mesh.stl);
-      vertices[id] = points;
-      const data = [];
-      for (let i = 0; i < points.length; i += 3) {
-        const vector = G.cross(G.subtract(points[i + 1], points[i]), G.subtract(points[i + 2], points[i]));
-        const normal = Math.hypot(...vector) > 1e-12 ? G.normalize(vector) : [0, 0, 1];
-        for (let j = 0; j < 3; j++) data.push(...points[i + j], ...normal);
-      }
-      const buffer = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
-      buffers[id] = buffer;
-    }
-  }
+  const installMeshes = meshes => renderer.installMeshes(meshes);
 
   function currentFrame() {
     return geometry?.frames?.[frameIndex] || { stroke_mm: 0, parts: {}, hits: [] };
@@ -140,67 +78,17 @@
     elevation = scene === "fit" ? (assembly ? 1.40 : 1.03) : assembly ? .57 : .7;
   }
 
-  function camera() {
-    const f = 1 / Math.tan(42 * Math.PI / 360), aspect = canvas.clientWidth / canvas.clientHeight;
-    const eye = G.add(target, [distance * Math.cos(elevation) * Math.cos(angle), distance * Math.cos(elevation) * Math.sin(angle), distance * Math.sin(elevation)]);
-    const forward = G.normalize(G.subtract(target, eye));
-    const right = G.normalize(G.cross(forward, [0, 0, 1]));
-    const up = G.cross(right, forward);
-    const view = [right[0], up[0], -forward[0], 0, right[1], up[1], -forward[1], 0,
-      right[2], up[2], -forward[2], 0, -G.dot(right, eye), -G.dot(up, eye), G.dot(forward, eye), 1];
-    const near = Math.max(.1, distance / 1200), far = Math.max(3000, distance * 3);
-    const projection = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
-    return { f, aspect, eye, forward, right, up, view, projection };
-  }
+  const camera = () => renderer.camera(target, distance, angle, elevation);
 
   function visibleHits() {
     return scene === "assembly" ? currentFrame().hits.filter(hit => hit.pair.every(id => !hidden.has(id))) : [];
   }
 
-  function renderContacts(hits) {
-    // Reveal buried interference even through the lid. Picking uses the visible source geometry.
-    if (!hits.length) return;
-    gl.disable(gl.DEPTH_TEST);
-    gl.disableVertexAttribArray(normalAttribute);
-    gl.vertexAttrib3f(normalAttribute, 0, 0, 1);
-    gl.uniformMatrix4fv(uniforms.model, false, [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
-    gl.uniform3f(uniforms.color, 1, .14, .04);
-    gl.bindBuffer(gl.ARRAY_BUFFER, contactBuffer);
-    gl.vertexAttribPointer(positionAttribute, 3, gl.FLOAT, false, 0, 0);
-    for (const hit of hits) {
-      if (!hit.triangles_f32) continue;
-      hit.vertices ??= new Float32Array(Uint8Array.from(atob(hit.triangles_f32), c => c.charCodeAt(0)).buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, hit.vertices, gl.STREAM_DRAW);
-      gl.drawArrays(gl.TRIANGLES, 0, hit.vertices.length / 3);
-    }
-    gl.enableVertexAttribArray(normalAttribute);
-    gl.enable(gl.DEPTH_TEST);
-  }
-
   function render() {
     if (disposed || !gl) return;
-    const ratio = Math.min(devicePixelRatio || 1, 2);
-    const width = Math.max(1, Math.round(canvas.clientWidth * ratio)), height = Math.max(1, Math.round(canvas.clientHeight * ratio));
-    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-    gl.viewport(0, 0, width, height);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    if (geometry) {
-      const view = camera();
-      gl.uniformMatrix4fv(uniforms.view, false, view.view);
-      gl.uniformMatrix4fv(uniforms.projection, false, view.projection);
-      for (const [id, part] of Object.entries(visibleParts())) {
-        if (!buffers[part.mesh]) continue;
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffers[part.mesh]);
-        gl.vertexAttribPointer(positionAttribute, 3, gl.FLOAT, false, 24, 0);
-        gl.vertexAttribPointer(normalAttribute, 3, gl.FLOAT, false, 24, 12);
-        gl.uniformMatrix4fv(uniforms.model, false, part.matrix);
-        const hex = color(id);
-        gl.uniform3fv(uniforms.color, [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255));
-        gl.drawArrays(gl.TRIANGLES, 0, vertices[part.mesh].length);
-      }
-      renderContacts(visibleHits());
-      renderMarker(view);
-    }
+    const view = geometry ? camera() : null;
+    renderer.draw(view, geometry ? visibleParts() : {}, color, visibleHits());
+    if (geometry) renderMarker(view);
   }
 
   // Coalesce pointer events and keep the GPU idle when the view is stationary.
@@ -766,7 +654,8 @@
     return;
   }
   try {
-    initializeWebGL();
+    renderer = globalThis.LoopRenderer(canvas, gl);
+    vertices = renderer.vertices;
     for (const event of ["input", "click", "change", "pointerup", "wheel"]) {
       document.addEventListener(event, invalidate, { passive: true });
     }
