@@ -3,6 +3,8 @@ name = "bambu-loop"
 version = "0.1.0"
 description = "Local MCP tools for 3D assembly review and exact 3MF slicing with Bambu Studio."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "manifold3d==4.0.0",
@@ -27,7 +29,7 @@ build-backend = "hatchling.build"
 packages = ["src/bambu_loop"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src/bambu_loop", "/tests", "/docs", "/README.md", "/pyproject.toml", "/run.sh", "/uv.lock", "/.python-version"]
+include = ["/src/bambu_loop", "/tests", "/docs", "/README.md", "/LICENSE", "/pyproject.toml", "/run.sh", "/uv.lock", "/.python-version"]
 
 [tool.hatch.metadata]
 allow-direct-references = true

@@ -71,3 +71,9 @@ Measured pilot reports are available in Russian. Their observations apply to the
 - [Interaction references](docs/interaction-references.md) and [related workflows](docs/workflow-comparison.md)
 
 Geometry and preview helpers use [unofficial-bambu-mcp](https://github.com/danielefinocchiaro/unofficial-bambu-mcp), pinned by commit in `pyproject.toml` and `uv.lock`. Its upstream repository is not copied into this checkout. `save_experiment` uses upstream serialization, which may change settings. Use `slice_exact_3mf` for comparisons against the original project.
+
+## License
+
+Copyright 2026 Bambu Loop contributors.
+
+Bambu Loop is licensed under the [Apache License, Version 2.0](LICENSE). Third-party dependencies and external applications retain their own licenses.
