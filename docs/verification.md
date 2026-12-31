@@ -1,12 +1,24 @@
 # Verification
 
-Run these commands from the repository root. Unit tests use generated fixtures. Integration tests require macOS, the installed Bambu Studio and your own model inputs. The measured pilots used Bambu Studio 02.09.02.65. Slice estimates can vary with the installed version.
+Run these commands from the repository root. Unit tests use generated fixtures. Integration tests require macOS, Bambu Studio and suitable inputs. You can generate the [Pocket Control example](../examples/pocket-control/) locally for the 3MF and plugin checks. The measured pilots used Bambu Studio 02.09.02.65. Slice estimates can vary with the installed version.
 
 ```sh
 uv run --locked ruff check
 uv run --locked ruff format --check
 uv run --locked pytest
 ```
+
+## Installed Codex plugin
+
+[Install the plugin](plugin.md), then run the test with an existing Studio project. This command works with the Pocket Control reference if you used the default example directory.
+
+```sh
+uv run --locked python tests/integration/plugin.py "$HOME/bambu-loop-pocket-control/faceplate.3mf"
+```
+
+The test starts an ephemeral Codex app-server thread without a model turn. It verifies the plugin ID and connection, inspects a temporary copy, slices it with Studio, checks the first-layer image and compares SHA-256 hashes. It does not submit a print.
+
+## Direct MCP connection
 
 Run the MCP integration smoke test with an existing Bambu Studio 3MF
 
