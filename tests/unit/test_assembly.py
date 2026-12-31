@@ -1,6 +1,7 @@
 """Non-PLAY coverage without installing CadQuery or starting Bambu Studio."""
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -8,6 +9,7 @@ import pytest
 import trimesh
 
 from bambu_loop.assembly import AssemblyState, AssemblyTools, _geometry
+from bambu_loop.cli import main
 from bambu_loop.play_state import write_json
 from bambu_loop.workspace import Workspace
 
@@ -54,6 +56,34 @@ def test_absolute_source_inside_workspace_is_not_a_portable_reference(workspace)
     state = AssemblyState(workspace.source, workspace.output)
     with pytest.raises(ValueError, match="relative"):
         state.source(str(workspace.source / "factory.py"))
+
+
+def test_one_shot_build_requires_explicit_assembly_mode(workspace, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["bambu-loop", str(workspace.source), "--rebuild"])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert "--rebuild requires --assembly" in capsys.readouterr().err
+    assert not workspace.output.exists()
+
+
+def test_display_colors_leave_meshes_and_motion_unchanged(workspace):
+    state = AssemblyState(workspace.source, workspace.output)
+    original = geometry(workspace.output / "before", state.config())
+    colors = {"slide": "#F06a30"}
+    write_json(workspace.source / "loop.json", dict(state.config(), colors=colors))
+    colored = geometry(workspace.output / "after", state.config())
+    assert colored["assembly"].pop("colors") == colors
+    assert original["assembly"].pop("colors") == {}
+    assert colored == original
+
+
+@pytest.mark.parametrize("colors", [None, [], {"slide": "blue"}, {"slide": 0}])
+def test_invalid_display_colors(workspace, colors):
+    state = AssemblyState(workspace.source, workspace.output)
+    write_json(workspace.source / "loop.json", dict(state.config(), colors=colors))
+    with pytest.raises(ValueError, match="RRGGBB"):
+        state.config()
 
 
 def test_lift_has_no_play_specific_exclusions(workspace):

@@ -28,6 +28,11 @@ def main() -> None:
         action="store_true",
         help="Read the current 3D selection as JSON without running project code or Studio.",
     )
+    mode.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="Run one trusted --assembly rebuild and print its verification report as JSON.",
+    )
     parser.add_argument(
         "--assembly",
         action="store_true",
@@ -36,6 +41,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.play and args.assembly:
         parser.error("Choose either --play or --assembly")
+    if args.rebuild and not args.assembly:
+        parser.error("--rebuild requires --assembly and executes the trusted project factory")
     source = args.workspace.resolve()
     home = Path.home()
     runtime_root = Path(
@@ -142,6 +149,7 @@ def main() -> None:
             "bambu_loop.server",
             *(["--play"] if args.play else []),
             *(["--assembly"] if args.assembly else []),
+            *(["--rebuild"] if args.rebuild else []),
         ],
         env,
     )

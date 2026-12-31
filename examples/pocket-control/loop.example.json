@@ -1,0 +1,30 @@
+{
+  "title": "Pocket Control",
+  "source": "model.py",
+  "factory": "assembly",
+  "part": "faceplate",
+  "template": "faceplate.3mf",
+  "lift_mm": 5.5,
+  "labels": {
+    "case": "Enclosure",
+    "faceplate": "Faceplate",
+    "display": "Display",
+    "knob": "Control knob",
+    "indicator": "Position mark",
+    "button one": "Button A",
+    "button two": "Button B"
+  },
+  "colors": {
+    "case": "#333633",
+    "faceplate": "#eee9d9",
+    "display": "#222c29",
+    "knob": "#515850",
+    "indicator": "#ff652b",
+    "button one": "#ff652b",
+    "button two": "#d6d3c8",
+    "foot 1": "#393b38",
+    "foot 2": "#393b38",
+    "foot 3": "#393b38",
+    "foot 4": "#393b38"
+  }
+}

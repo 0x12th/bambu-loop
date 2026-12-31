@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -45,6 +46,11 @@ class AssemblyState(PlayState):
         labels = config.get("labels", {})
         if not isinstance(labels, dict) or not all(isinstance(v, str) for v in labels.values()):
             raise ValueError("Invalid labels")
+        colors = config.get("colors", {})
+        if not isinstance(colors, dict) or not all(
+            isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v) for v in colors.values()
+        ):
+            raise ValueError("Expected display colors keyed by part ID in #RRGGBB format")
         travel = config.get("lift_mm")
         if (
             type(travel) not in (int, float)
@@ -123,7 +129,12 @@ def _geometry(directory, config, data):
             )
         )
     return dict(
-        assembly=dict(title=config["title"], part=moving, labels=config.get("labels", {})),
+        assembly=dict(
+            title=config["title"],
+            part=moving,
+            labels=config.get("labels", {}),
+            colors=config.get("colors", {}),
+        ),
         meshes=meshes,
         sources=sources,
         dimensions_mm=dimensions,

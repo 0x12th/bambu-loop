@@ -29,11 +29,14 @@ Create `loop.json` at the root of the copy
   "part": "cover",
   "template": "cover.3mf",
   "lift_mm": 5.5,
-  "labels": {"cover": "Cover"}
+  "labels": {"cover": "Cover"},
+  "colors": {"cover": "#F7EEDC"}
 }
 ```
 
 All paths are relative to the project root. `factory` names the function in the source file, and `part` matches a returned part name. `labels` is optional and supplies display names without changing IDs.
+
+The optional `colors` map sets viewer colors by part ID in `#RRGGBB` format. Unspecified parts use the default palette. This leaves sliced filament settings unchanged. Set these options before the first rebuild, as the baseline records the entire configuration.
 
 `lift_mm` prescribes movement of the selected part along world +Z from its initial position. It accepts 0.05–50 mm in 0.05 mm steps. This is a geometric test path supplied by the configuration. Loop does not infer a joint or physical mechanism from the shapes. It checks all part pairs, including stationary pairs, with no excluded pairs in this mode.
 
@@ -72,6 +75,8 @@ codex -C "$project" \
 ```
 
 The viewer and MCP must use the same local account, workspace and runtime root. Both launchers use the checkout's ignored `.runtime/` by default. If overriding `BAMBU_LOOP_RUNTIME_DIR`, use the same value in both processes.
+
+For a single build without starting an MCP session, set `BAMBU_LOOP_CAD_PYTHON` to the absolute path of the CadQuery interpreter and run `./run.sh "$project" --assembly --rebuild`. This executes the trusted factory under the same sandbox and writes the comparison to stdout as JSON. An intersection, a stale result or a failed slice gives a nonzero exit status. The viewer can stay open.
 
 ## Complete an iteration
 

@@ -1,5 +1,6 @@
 .venv/
 .runtime/
+.prepare/
 __pycache__/
 *.py[cod]
 .DS_Store

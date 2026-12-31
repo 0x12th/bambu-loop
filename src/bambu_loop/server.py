@@ -1,5 +1,6 @@
 """Explicit, narrow MCP surface. No upstream hardware or cloud tools are registered."""
 
+import json
 import sys
 
 from mcp.server.mcpserver import MCPServer
@@ -64,6 +65,16 @@ def create_server(workspace: Workspace, *, play: bool = False, assembly: bool = 
 
 
 if __name__ == "__main__":
-    create_server(
-        Workspace.from_env(), play="--play" in sys.argv[1:], assembly="--assembly" in sys.argv[1:]
-    ).run()
+    workspace = Workspace.from_env()
+    assembly = "--assembly" in sys.argv[1:]
+    if assembly and "--rebuild" in sys.argv[1:]:
+        # A skill can opt in to a single CAD run without registering code
+        # execution tools in every Codex workspace. The same sandbox applies.
+        from .assembly import AssemblyTools
+
+        report = AssemblyTools(workspace).rebuild_assembly()
+        print(json.dumps(report, allow_nan=False))
+        if report["stale"] or report["current"]["status"] != "checked":
+            sys.exit(1)
+    else:
+        create_server(workspace, play="--play" in sys.argv[1:], assembly=assembly).run()

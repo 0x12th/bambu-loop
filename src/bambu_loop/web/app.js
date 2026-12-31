@@ -274,7 +274,8 @@
     [...columns.values()].forEach((group, i) => {
       const colors = palette[i % palette.length];
       group.sort((a,b) => a[1] - b[1]).forEach(([id], j) => {
-        assemblyColors.set(id, colors[group.length === 1 ? 2 : Math.round(j * (colors.length-1) / (group.length-1))]);
+        const index = group.length === 1 ? 2 : Math.round(j * (colors.length-1) / (group.length-1));
+        assemblyColors.set(id, assembly.colors?.[id] ?? colors[index]);
       });
     });
   }
