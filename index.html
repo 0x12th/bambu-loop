@@ -54,7 +54,7 @@
       <div class="stage">
         <canvas id="canvas" tabindex="0" data-label="rotate"></canvas>
         <canvas id="paths" tabindex="0" data-label="pan" hidden></canvas>
-        <p id="status" role="status" data-t="loading">Loading Pocket Control…</p>
+        <p id="status" role="status" hidden>Loading Pocket Control…</p>
         <noscript><a href="https://github.com/0x12th/bambu-loop#one-hole-ten-seconds-longer">Enable JavaScript to interact, or view the recorded edit on GitHub.</a></noscript>
         <div class="tools">
           <button id="reset" data-label="fit"><svg><use href="#fit"/></svg></button>
@@ -90,11 +90,13 @@
         <p data-t="intro">Codex used the marked point to cut the faceplate. The other ten parts stayed the same.</p>
         <details>
           <summary><svg><use href="#code"/></svg><span data-t="diff">View source change</span><svg><use href="#chevron"/></svg></summary>
-          <pre><code>plate = plate.cut(
+          <pre><code>opening = (
     cq.Workplane("XY")
     .center(-18.542045, -15.369122)
     .circle(1.5).extrude(6)
-    .translate((0, 0, 11))
+)
+plate = plate.cut(
+    opening.translate((0, 0, 11))
 )</code></pre>
           <a class="subtle" href="https://github.com/0x12th/bambu-loop/blob/main/examples/pocket-control/model.py#L37"><span data-t="source">Original model.py</span><svg><use href="#out"/></svg></a>
         </details>

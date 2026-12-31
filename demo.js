@@ -6,6 +6,7 @@ const canvas = $("canvas"), paths = $("paths"), travel = $("travel");
 const systemTheme = matchMedia("(prefers-color-scheme: dark)");
 const url = new URL(location.href);
 let ru = (url.searchParams.get("lang") || navigator.language).toLowerCase().startsWith("ru");
+let failed = false;
 let sample, renderer, revision = "before", layer = false, drag, pending;
 const pose = { angle: -1.09, elevation: .83, zoom: 1 };
 const pan = { x: 0, y: 0, zoom: 1 };
@@ -19,7 +20,7 @@ const labels = {
 };
 const russian = {
   demo: "Демо", auto: "Как в системе", light: "Светлая", dark: "Тёмная", install: "Установка",
-  assembly: "Сборка", loading: "Загрузка Pocket Control…", see: "Показать правку", before: "До", after: "После",
+  assembly: "Сборка", see: "Показать правку", before: "До", after: "После",
   lift: "Подъём панели", infill: "Заполнение", walls: "Стенки", new: "Новые стенки", part: "Лицевая панель",
   edit: "Сделай сквозное отверстие Ø3 мм", here: "здесь.",
   intro: "По метке Codex вырезал отверстие в панели. Остальные десять деталей остались без изменений.",
@@ -36,6 +37,12 @@ const duration = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
 
 function translate() {
   document.documentElement.lang = text("en", "ru");
+  if (!sample) {
+    $("status").hidden = false;
+    $("status").textContent = failed
+      ? text("Could not load the sample. Reload to retry.", "Не удалось загрузить пример. Обновите страницу.")
+      : text("Loading Pocket Control…", "Загрузка Pocket Control…");
+  }
   for (const [el, en] of english) el.textContent = text(en, russian[el.dataset.t]);
   for (const el of document.querySelectorAll("[data-label]")) {
     const label = text(...labels[el.dataset.label]);
@@ -247,6 +254,6 @@ async function start() {
 
 start().catch(error => {
   console.error(error);
-  $("status").hidden = false;
-  $("status").textContent = text("Could not load the sample. Reload to retry.", "Не удалось загрузить пример. Обновите страницу.");
+  failed = true;
+  translate();
 });
