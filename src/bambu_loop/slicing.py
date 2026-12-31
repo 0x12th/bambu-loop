@@ -8,8 +8,8 @@ from hashlib import sha256
 from pathlib import Path
 
 from mcp.server.mcpserver import Image
-from unofficial_bambu_mcp import preview, slicer
 
+from .toolpaths import layer_paths, render_layer
 from .workspace import Workspace
 
 
@@ -80,13 +80,13 @@ class SliceTools:
     ) -> Image:
         """Render actual extrusion moves by layer (1-based) or height; assumes A1 bed (256mm)."""
         gcode = self.workspace.input_file(gcode_path, ".gcode", output_only=True)
-        segments, k, height, count = slicer.layer_paths(
+        segments, k, height, count = layer_paths(
             gcode.read_text(errors="replace"), layer or (None if z else 1), z or None
         )
         if not count:
             raise ValueError("No Bambu layers found")
-        title = f"Exact G-code layer {k}/{count} z={height:.2f} mm {len(segments)} extrusion moves"
+        title = f"G-code layer {k}/{count} z={height:.2f} mm · {len(segments)} path segments"
         return Image(
-            data=preview.render_layer(segments, (256, 256), ["#808080"] * 9, title, zoom=zoom),
+            data=render_layer(segments, (256, 256), title, zoom=zoom),
             format="png",
         )

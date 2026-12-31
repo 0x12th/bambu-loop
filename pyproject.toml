@@ -1,6 +1,6 @@
 [project]
 name = "bambu-loop"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local MCP tools for 3D assembly review and exact 3MF slicing with Bambu Studio."
 readme = "README.md"
 license = "Apache-2.0"
@@ -10,9 +10,10 @@ dependencies = [
     "manifold3d==4.0.0",
     "mcp==2.4.1",
     "numpy==2.6.0",
+    "pillow==13.0.0",
     "scipy==1.18.1",
+    "shapely==2.2.0",
     "trimesh==5.2.6",
-    "unofficial-bambu-mcp @ git+https://github.com/danielefinocchiaro/unofficial-bambu-mcp@980087b6c870da1f36054ad30eede7030871b309",
 ]
 
 [project.scripts]
@@ -30,9 +31,6 @@ packages = ["src/bambu_loop"]
 
 [tool.hatch.build.targets.sdist]
 include = ["/src/bambu_loop", "/tests", "/docs", "/README.md", "/LICENSE", "/pyproject.toml", "/run.sh", "/uv.lock", "/.python-version"]
-
-[tool.hatch.metadata]
-allow-direct-references = true
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]

@@ -17,8 +17,8 @@ import numpy as np
 import trimesh
 from scipy.spatial import cKDTree
 
-CORE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
-PRODUCTION = "http://schemas.microsoft.com/3dmanufacturing/production/2015/06"
+from .model_xml import CORE, PRODUCTION, metadata, tag, triangle_mesh
+
 NAMES = {"Образец посадок": "fit", "Пробная ось": "pin", "Втулка": "bearing"}
 STAND_NAMES = {
     "Основание": "base",
@@ -36,14 +36,6 @@ def _hash(data: bytes) -> str:
     return sha256(data).hexdigest()
 
 
-def _tag(name: str) -> str:
-    return f"{{{CORE}}}{name}"
-
-
-def _metadata(element: ET.Element) -> dict:
-    return {e.get("key"): e.get("value") for e in element.findall("metadata")}
-
-
 def _translation(text: str | None) -> np.ndarray:
     values = np.fromstring(text or "1 0 0 0 1 0 0 0 1 0 0 0", sep=" ")
     if len(values) != 12 or not np.isfinite(values).all():
@@ -54,15 +46,7 @@ def _translation(text: str | None) -> np.ndarray:
 
 
 def _mesh(element: ET.Element, *, merge: bool = False) -> trimesh.Trimesh:
-    vertices = element.find(_tag("vertices"))
-    triangles = element.find(_tag("triangles"))
-    if vertices is None or triangles is None:
-        raise ValueError("Missing mesh vertices or triangles")
-    vv = [[float(v.attrib[k]) for k in ("x", "y", "z")] for v in vertices]
-    ff = [[int(v.attrib[k]) for k in ("v1", "v2", "v3")] for v in triangles]
-    if not vv or not ff:
-        raise ValueError("Empty mesh")
-    m = trimesh.Trimesh(vertices=vv, faces=ff, process=False)
+    m = triangle_mesh(element)
     if merge:
         m.merge_vertices()
     _validate_mesh(m)
@@ -127,18 +111,18 @@ def _same_surface(old: trimesh.Trimesh, offset: np.ndarray, new: trimesh.Trimesh
 
 def _write_mesh(element: ET.Element, mesh: trimesh.Trimesh, offset: np.ndarray) -> None:
     element.clear()
-    vertices = ET.SubElement(element, _tag("vertices"))
-    triangles = ET.SubElement(element, _tag("triangles"))
+    vertices = ET.SubElement(element, tag("vertices"))
+    triangles = ET.SubElement(element, tag("triangles"))
     for vector in mesh.vertices - offset:
         ET.SubElement(
             vertices,
-            _tag("vertex"),
+            tag("vertex"),
             {axis: format(float(value), ".10g") for axis, value in zip("xyz", vector)},
         )
     for face in mesh.faces:
         ET.SubElement(
             triangles,
-            _tag("triangle"),
+            tag("triangle"),
             {f"v{i + 1}": str(int(value)) for i, value in enumerate(face)},
         )
 
@@ -163,7 +147,7 @@ def prepare_single(template: Path, stl_dir: Path, destination: Path, part: str) 
     with zipfile.ZipFile(template) as archive:
         settings = ET.fromstring(archive.read("Metadata/model_settings.config"))
     objects = settings.findall("object")
-    if len(objects) != 1 or not (name := _metadata(objects[0]).get("name")):
+    if len(objects) != 1 or not (name := metadata(objects[0]).get("name")):
         raise ValueError("Expected one named Bambu object")
     return _prepare(template, stl_dir, destination, {name: part}, Counter([part]), "Plate")
 
@@ -204,9 +188,9 @@ def _prepare(
     json.loads(data["Metadata/project_settings.config"])
     root = ET.fromstring(data["3D/3dmodel.model"])
     settings = ET.fromstring(data["Metadata/model_settings.config"])
-    if root.tag != _tag("model") or root.get("unit") != "millimeter":
+    if root.tag != tag("model") or root.get("unit") != "millimeter":
         raise ValueError(f"{label} project must use millimetres")
-    resources, build = root.find(_tag("resources")), root.find(_tag("build"))
+    resources, build = root.find(tag("resources")), root.find(tag("build"))
     count = sum(expected.values())
     if resources is None or build is None or len(resources) != count or len(build) != count:
         raise ValueError(f"{label} adapter requires exactly {count} separate objects")
@@ -216,7 +200,7 @@ def _prepare(
         raise ValueError(f"{label} adapter requires one plate with {count} instances")
     objects = {o.get("id"): o for o in resources}
     configs = {o.get("id"): o for o in settings.findall("object")}
-    plate_instances = [_metadata(e).get("object_id") for e in plates[0].findall("model_instance")]
+    plate_instances = [metadata(e).get("object_id") for e in plates[0].findall("model_instance")]
     # Studio CLI export without slicing can omit model_instance. There is
     # only one possible mapping with a single build item on a single plate.
     if single and not plate_instances:
@@ -234,12 +218,12 @@ def _prepare(
         config = configs.get(object_id)
         if config is None:
             raise ValueError("Build references an unknown object")
-        instance_name = _metadata(config).get("name")
+        instance_name = metadata(config).get("name")
         part_name = names.get(instance_name)
         if part_name is None or seen[part_name] >= expected[part_name]:
             raise ValueError(f"Expected the {label} object names and instance counts")
         seen[part_name] += 1
-        components = objects[object_id].find(_tag("components"))
+        components = objects[object_id].find(tag("components"))
         if components is None or len(components) != 1:
             raise ValueError(f"{label} adapter requires one mesh component per object")
         component = components[0]
@@ -252,19 +236,19 @@ def _prepare(
             raise ValueError("Missing or shared mesh component")
         mesh_paths.add(mesh_path)
         leaf = ET.fromstring(data[mesh_path])
-        if leaf.tag != _tag("model") or leaf.get("unit") != "millimeter":
+        if leaf.tag != tag("model") or leaf.get("unit") != "millimeter":
             raise ValueError("Leaf meshes must use millimetres")
-        leaf_objects = leaf.findall(f"{_tag('resources')}/{_tag('object')}")
+        leaf_objects = leaf.findall(f"{tag('resources')}/{tag('object')}")
         if len(leaf_objects) != 1 or leaf_objects[0].get("id") != component.get("objectid"):
             raise ValueError("Unexpected leaf object mapping")
-        old_element = leaf_objects[0].find(_tag("mesh"))
+        old_element = leaf_objects[0].find(tag("mesh"))
         if old_element is None:
             raise ValueError("Nested component meshes are unsupported")
         parts = config.findall("part")
         if len(parts) != 1 or parts[0].get("id") != component.get("objectid"):
             raise ValueError("Unexpected Bambu part mapping")
         part = parts[0]
-        meta = _metadata(part)
+        meta = metadata(part)
         try:
             offset = np.array([float(meta[f"source_offset_{axis}"]) for axis in "xyz"])
         except (KeyError, ValueError) as error:
@@ -275,7 +259,7 @@ def _prepare(
         if single:
             if part.get("subtype") != "normal_part" or any(
                 set(face.attrib) != {"v1", "v2", "v3"}
-                for face in old_element.find(_tag("triangles"))
+                for face in old_element.find(tag("triangles"))
             ):
                 raise ValueError("Modifiers and painted triangles cannot be remapped")
             # The imported geometry may already be in bed coordinates. Both

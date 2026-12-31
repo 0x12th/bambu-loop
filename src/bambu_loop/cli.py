@@ -1,9 +1,8 @@
-"""Launch the MCP in an isolated macOS runtime, before importing upstream."""
+"""Launch the MCP in an isolated macOS runtime."""
 
 import argparse
 import json
 import os
-import shutil
 import sys
 from hashlib import sha256
 from pathlib import Path
@@ -85,36 +84,21 @@ def main() -> None:
             "BAMBU_STUDIO_EXE", "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"
         )
     )
-    resources = Path(
-        os.environ.get("BAMBU_STUDIO_RESOURCES", "/Applications/BambuStudio.app/Contents/Resources")
-    )
-    if not os.access(studio, os.X_OK) or not (resources / "profiles/BBL.json").is_file():
-        parser.error(
-            "Bambu Studio not found; configure BAMBU_STUDIO_EXE and BAMBU_STUDIO_RESOURCES"
-        )
-    for folder in (
-        "home",
-        "tmp",
-        "output",
-        "bambu-data/user",
-        "bambu-data/system",
-        "preset-backups",
-    ):
+    if not os.access(studio, os.X_OK):
+        parser.error("Bambu Studio not found; configure BAMBU_STUDIO_EXE")
+    for folder in ("home", "tmp", "output", "bambu-data"):
         (runtime / folder).mkdir(parents=True, exist_ok=True)
-    system = runtime / "bambu-data/system"
-    if not (system / "BBL.json").is_file():
-        shutil.copytree(resources / "profiles/BBL", system / "BBL", dirs_exist_ok=True)
-        shutil.copyfile(resources / "profiles/BBL.json", system / "BBL.json")
     env = dict(os.environ)
     env.update(
         BAMBU_LOOP_WORKSPACE=str(source),
         HOME=str(runtime / "home"),
         TMPDIR=str(runtime / "tmp") + "/",
-        UBMCP_DIR=str(runtime / "output"),
+        BAMBU_LOOP_OUTPUT=str(runtime / "output"),
         BAMBU_STUDIO_DATA=str(runtime / "bambu-data"),
-        UBMCP_PRESET_BACKUPS=str(runtime / "preset-backups"),
         BAMBU_STUDIO_EXE=str(studio),
-        BAMBU_STUDIO_RESOURCES=str(resources),
+        BAMBU_STUDIO_RESOURCES=os.environ.get(
+            "BAMBU_STUDIO_RESOURCES", str(studio.parent.parent / "Resources")
+        ),
         PYTHONDONTWRITEBYTECODE="1",
     )
     for key in (

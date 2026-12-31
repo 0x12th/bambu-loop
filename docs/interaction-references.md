@@ -13,7 +13,7 @@
 | [Gemini Web и Kiln, пример с фонарём](https://www.kiln3d.com/gemini) | Получает из чата ссылку на отдельную сцену с моделью. Автор указывает, что проверял Gemini Web. | Локальная часть Kiln умеет вызывать Bambu Studio. В примере не показана побайтовая проверка профиля. |
 | [OpenSCAD Web в клиентах MCP Apps](https://openscad.bongkow.com/openscad-ai/) | Вращает модель и меняет параметры в панели чата. Новая ревизия защищена от перезаписи устаревшей панелью. | Из панели можно открыть модель в Bambu Studio. Требуется подключение к удалённому сервису. |
 | [bambustudio-mcp для Codex и Claude Code](https://github.com/subhashdasyam/bambustudio-mcp) | Агент сравнивает варианты с базовой нарезкой, показывает оценки времени и материала. | Работает с движком Bambu Studio и сохранёнными проектами. В README описана привязка к конкретной версии Studio. |
-| [unofficial-bambu-mcp](https://github.com/danielefinocchiaro/unofficial-bambu-mcp#quick-start) | Агент получает инструменты для работы с проектами, пластинами и слоями. Есть пример настройки Gemini CLI. Автор указывает тесты с Claude Code. | Использует установленную Bambu Studio. Bambu Loop использует часть этого пакета и собственный путь точной нарезки. |
+| [unofficial-bambu-mcp](https://github.com/danielefinocchiaro/unofficial-bambu-mcp#quick-start) | Агент получает инструменты для работы с проектами, пластинами и слоями. Есть пример настройки Gemini CLI. Автор указывает тесты с Claude Code. | Использует установленную Bambu Studio. В раннем прототипе Bambu Loop эта библиотека помогала читать 3MF и показывать превью. С версии 0.2.0 эти операции выполняет сам Bambu Loop. |
 
 ## Как устроен Loop
 

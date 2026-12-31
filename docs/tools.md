@@ -11,9 +11,14 @@ The default server exposes eight tools and executes no project source code.
 | `slice_exact_3mf` | Slice the unchanged input with the installed Bambu Studio CLI and return its hash, time, filament weight, layer count and result paths. |
 | `preview_exact_layer` | Render extrusion paths from generated G-code. Its preview assumes the A1's 256 × 256 mm bed. |
 | `set_experiment_setting` | Change a permitted mechanical slicing setting in memory. |
-| `save_experiment` | Save an experiment as a separate 3MF through upstream serialization. This can change settings. |
+| `save_experiment` | Export pending changes to a separate unsliced 3MF in the runtime directory. |
 
-Use `inspect_project` before the stateful preview, measurement and experiment tools. Use `slice_exact_3mf` for comparison with the original project. `save_experiment` does not provide the profile-preservation guarantees of the iteration pipeline.
+Start with `inspect_project` on a Bambu Studio 3MF. It reads embedded settings, model geometry and plate assignments directly. When matching system presets are available, the summary also shows differences from them. The file stays authoritative. Each inspection discards pending experiment edits. If the file changes on disk, inspect it again.
+
+- **Geometry** — Choose an object by its 1-based ID or a unique name. Use `part` to measure a single component. Positions are local to the plate. The preview shows the model meshes and their assigned colours. It omits slicer modifiers and negative volumes and reports those omissions in the inspection warnings.
+- **Measurements** — Set `z` in millimetres for a cross section. The wall check samples horizontal sections and gaps between boundary rings. It can miss narrow features. The risk check estimates bed contact and aspect ratio. Neither check establishes physical fit or adhesion.
+- **Toolpaths** — Slice the original directly, then pass the returned G-code path to `preview_exact_layer`. The preview uses Bambu layer markers and draws extrusion paths, including tessellated XY arcs. It assumes a 256 × 256 mm bed and does not simulate firmware or deposited plastic.
+- **Experiments** — Stage changes with `set_experiment_setting` and export with `save_experiment`. The export changes only the embedded project settings and their process override markers. Object and part overrides can still take precedence. Embedded G-code disqualifies a project from this export. Slice the separate file to verify its effective settings.
 
 The opt-in [PLAY mode](play.md) adds `play_status` and `rebuild_play`. The opt-in [CadQuery mode](cadquery.md) adds `assembly_status` and `rebuild_assembly`. These modes execute trusted Python source on explicit rebuild calls. The status tools expose the latest acknowledged point through `active_selection`. A historical Pin is not an implicit edit request.
 

@@ -26,7 +26,14 @@ Run the MCP integration smoke test with an existing Bambu Studio 3MF
 uv run --locked python tests/integration/smoke.py /absolute/path/to/model.3mf
 ```
 
-It checks the exposed tool set, geometry and G-code previews, real CLI slicing, rejection of out-of-workspace files, and input SHA-256 equality. Pass `--expected-grams` and `--expected-layers` for known baselines.
+It checks the exposed tool set, object measurements, geometric risk reporting, both previews, real CLI slicing, rejection of out-of-workspace files and SHA-256 equality. The output lives in a temporary directory. Add `--experiment` for an unsliced project to exercise all eight tools. It changes the wall count in a new 3MF, checks that the rest of the archive retains its content and verifies the new wall count with a second Studio slice.
+
+For a known reference, pin the expected estimates. The example below uses the PLAY Fit reference. Estimates can change between Studio releases.
+
+```sh
+uv run --locked python tests/integration/smoke.py /absolute/path/to/PLAY_v12b_01_Fit.3mf \
+  --expected-grams 4.29 --expected-layers 87 --expected-time '27m 20s' --experiment
+```
 
 For the PLAY checks, use a trusted v12b copy and the same Bambu Studio version as the pilot. The test copies only the three inputs into a temporary directory, including when repeating after the tested 8.18 mm edit. It calls the actual MCP four times to rebuild and runs Bambu CLI on the three collision-free revisions. The scripted source edits make the replay deterministic. The live Codex trial is documented separately.
 

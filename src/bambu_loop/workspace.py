@@ -21,7 +21,7 @@ class Workspace:
     def from_env(cls) -> "Workspace":
         return cls(
             source=Path(os.environ["BAMBU_LOOP_WORKSPACE"]).resolve(strict=True),
-            output=Path(os.environ["UBMCP_DIR"]).resolve(strict=True),
+            output=Path(os.environ["BAMBU_LOOP_OUTPUT"]).resolve(strict=True),
             slicer=Path(os.environ["BAMBU_STUDIO_EXE"]),
         )
 

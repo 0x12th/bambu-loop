@@ -107,7 +107,7 @@ def main():
         (prep / (kind + ".json")).write_text(json.dumps(preset))
     for folder in ("home", "tmp", "bambu-data"):
         (prep / folder).mkdir()
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("BAMBU_", "UBMCP_"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("BAMBU_")}
     env.update(
         HOME=str(prep / "home"),
         TMPDIR=str(prep / "tmp") + "/",

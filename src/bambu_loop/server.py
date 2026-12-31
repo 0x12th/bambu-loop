@@ -1,4 +1,4 @@
-"""Explicit, narrow MCP surface. No upstream hardware or cloud tools are registered."""
+"""Local project and slicing tools. No printer or cloud connections."""
 
 import json
 import sys

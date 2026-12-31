@@ -12,7 +12,7 @@ Look for `installed: true`, `enabled: true` and the GitHub URL in `marketplaceSo
 
 ## Existing projects
 
-The [MCP configuration](../plugins/bambu-loop/.mcp.json) starts `uvx` with a pinned Git commit in the current Codex workspace. It provides [eight tools](tools.md). The first launch needs network access to retrieve the package and dependencies. Studio runs in the local network-denied process group after installation. Keep your original 3MF inside the workspace. A geometry-only 3MF needs a saved Bambu Studio profile first.
+The [MCP configuration](../plugins/bambu-loop/.mcp.json) starts `uvx` with a pinned Git commit in the current Codex workspace. It provides [eight tools](tools.md). Version 0.2.0 reads Bambu projects and renders previews in the plugin process. Its Python dependencies come from PyPI. The first launch needs network access to retrieve the package and dependencies. Studio runs in the local network-denied process group after installation. Keep your original 3MF inside the workspace. A geometry-only 3MF needs a saved Bambu Studio profile first.
 
 To confirm everything works with a real file and no model turn, run the [plugin smoke test](verification.md#installed-codex-plugin).
 

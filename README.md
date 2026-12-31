@@ -69,6 +69,6 @@ The original 3MF is checked by SHA-256. A separate experimental export tool can 
 
 Pilot notes in Russian cover [manual iteration](docs/play-pilot.md), [a second assembly](docs/assembly-pilot.md), [Agent 3D Workbench](docs/workbench-pilot.md), [interaction references](docs/interaction-references.md) and [other workflows](docs/workflow-comparison.md).
 
-Bambu Loop uses [unofficial-bambu-mcp](https://github.com/danielefinocchiaro/unofficial-bambu-mcp) for geometry and preview helpers. The dependency is pinned by commit in `pyproject.toml` and `uv.lock`. This independent project is unaffiliated with Bambu Lab or OpenAI.
+Bambu Loop reads the saved 3MF and renders the plate and G-code locally. The installed Bambu Studio CLI performs the slice. The Python package depends only on packages from PyPI. This independent project is unaffiliated with Bambu Lab or OpenAI.
 
 Copyright 2026 Bambu Loop contributors. Licensed under the [Apache License, Version 2.0](LICENSE). Third-party dependencies and applications retain their own licenses.
