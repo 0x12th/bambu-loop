@@ -120,20 +120,23 @@ def main() -> None:
         f"(deny file-write* (subpath {json.dumps(str(source))}))"
         f"(deny file-read-data {protected})"
     )
-    os.execve(
+    command = [
         "/usr/bin/sandbox-exec",
-        [
-            "/usr/bin/sandbox-exec",
-            "-p",
-            profile,
-            sys.executable,
-            "-I",
-            "-B",
-            "-m",
-            "bambu_loop.server",
-            *(["--play"] if args.play else []),
-            *(["--assembly"] if args.assembly else []),
-            *(["--rebuild"] if args.rebuild else []),
-        ],
-        env,
-    )
+        "-p",
+        profile,
+        sys.executable,
+        "-I",
+        "-B",
+        "-m",
+        "bambu_loop.server",
+        *(["--play"] if args.play else []),
+        *(["--assembly"] if args.assembly else []),
+        *(["--rebuild"] if args.rebuild else []),
+    ]
+    if args.rebuild:
+        os.execve(command[0], command, env)
+
+    from .viewer_bridge import run_with_viewer
+
+    mode = "assembly" if args.assembly else "play" if args.play else "project"
+    sys.exit(run_with_viewer(command, env, mode))

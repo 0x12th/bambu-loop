@@ -6,10 +6,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .play_state import PlayState, SelectionConflict
+from .viewer_bridge import ProjectProxy
 
 
-def viewer_server(state: PlayState) -> tuple[ThreadingHTTPServer, str]:
+def viewer_server(state: PlayState | ProjectProxy) -> tuple[ThreadingHTTPServer, str]:
     prefix = f"/{secrets.token_urlsafe(24)}/"
+    project = isinstance(state, ProjectProxy)
     web = Path(__file__).parent / "web"
     assets = {
         file.name: file for file in web.iterdir() if file.suffix in {".html", ".js", ".css", ".svg"}
@@ -38,7 +40,9 @@ def viewer_server(state: PlayState) -> tuple[ThreadingHTTPServer, str]:
 
         def route(self):
             if self.headers.get("Host") == host and self.path.startswith(prefix):
-                return self.path[len(prefix) :].partition("?")[0] or "index.html"
+                return self.path[len(prefix) :].partition("?")[0] or (
+                    "project.html" if project else "index.html"
+                )
             return None
 
         def do_GET(self):
@@ -54,6 +58,18 @@ def viewer_server(state: PlayState) -> tuple[ThreadingHTTPServer, str]:
                         ".svg": "image/svg+xml",
                     }[file.suffix],
                 )
+            elif project:
+                if route == "api/state":
+                    key = "state"
+                elif route and route.startswith(("api/scene/", "api/paths/")):
+                    key = route.split("/", 2)[2]
+                else:
+                    return self.respond({}, 404)
+                try:
+                    data = state.read(key)
+                except (ValueError, OSError, EOFError):
+                    return self.respond({}, 404)
+                self.respond(data)
             elif route == "api/state":
                 self.respond(state.status())
             elif route and route.startswith(("api/fit/", "api/stand/", "api/plate/")):
@@ -76,7 +92,8 @@ def viewer_server(state: PlayState) -> tuple[ThreadingHTTPServer, str]:
         def do_POST(self):
             route = self.route()
             if (
-                route not in ("api/pins", "api/selection")
+                project
+                or route not in ("api/pins", "api/selection")
                 or self.headers.get("Origin") != origin
                 or self.headers.get_content_type() != "application/json"
             ):

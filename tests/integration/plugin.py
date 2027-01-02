@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import http.client
 import json
 import os
 import shutil
@@ -9,8 +10,20 @@ import signal
 import tempfile
 from hashlib import sha256
 from pathlib import Path
+from urllib.parse import urlsplit
 
 PLUGIN = "bambu-loop@bambu-loop"
+TOOLS = {
+    "open_viewer",
+    "inspect_project",
+    "preview_plate",
+    "measure_object",
+    "check_print_risks",
+    "slice_exact_3mf",
+    "preview_exact_layer",
+    "set_experiment_setting",
+    "save_experiment",
+}
 
 
 def require(condition, message):
@@ -57,6 +70,51 @@ def structured(result):
     return json.loads(text)
 
 
+def viewer_state(url):
+    require(isinstance(url, str), "The plugin did not return a viewer URL")
+    address = urlsplit(url)
+    require(
+        address.scheme == "http"
+        and address.hostname == "127.0.0.1"
+        and address.port
+        and not address.username
+        and not address.password
+        and not address.query
+        and not address.fragment
+        and address.path.startswith("/")
+        and address.path.endswith("/"),
+        "The plugin viewer URL is not a private loopback HTTP address",
+    )
+    connection = http.client.HTTPConnection("127.0.0.1", address.port, timeout=15)
+    try:
+        connection.request("GET", address.path + "api/state")
+        response = connection.getresponse()
+        require(response.status == 200, "The installed plugin viewer did not return HTTP 200")
+        state = json.loads(response.read())
+    except (OSError, http.client.HTTPException):
+        raise RuntimeError("The installed plugin viewer HTTP request failed") from None
+    finally:
+        connection.close()
+    require(isinstance(state["revision"], str), "The viewer state has no revision")
+    require(
+        state["status"]
+        in {
+            "waiting",
+            "inspecting",
+            "ready",
+            "slicing",
+            "sliced",
+            "pending",
+            "saved",
+            "error",
+            "stale",
+        },
+        "The viewer state has an unknown status",
+    )
+    require(isinstance(state["pending"], dict), "The viewer state has no pending settings")
+    return state
+
+
 async def check(client, project, model, checksum):
     await client.request(
         "initialize",
@@ -84,7 +142,7 @@ async def check(client, project, model, checksum):
     require(not server.get("toolsError"), "The Bambu Loop plugin could not start its MCP server")
     require(server.get("runtimeStatus") == "connected", "The plugin MCP server is not connected")
     require(
-        {"inspect_project", "slice_exact_3mf", "preview_exact_layer"} <= server["tools"].keys(),
+        TOOLS <= server["tools"].keys(),
         "The installed plugin is missing the required tools",
     )
 
@@ -98,20 +156,42 @@ async def check(client, project, model, checksum):
 
     inspection = structured(await tool("inspect_project", {"path": str(model)}))
     require(inspection.get("sha256") == checksum, "Inspection SHA-256 differs from the input")
+    url = inspection.get("viewer_url")
+    state = viewer_state(url)
+    require(state["status"] == "ready", "Inspection did not publish the ready viewer state")
+    require(
+        state["current"]["sha256"] == checksum and state["current"]["name"] == model.name,
+        "The installed plugin viewer is showing a different project",
+    )
+    opened = structured(await tool("open_viewer", {}))
+    require(opened.get("viewer_url") == url, "Opening the viewer created a different session")
     sliced = structured(await tool("slice_exact_3mf", {"path": str(model)}))
+    require(sliced.get("viewer_url") == url, "Slicing created a different viewer session")
     require(
         sliced.get("source_sha256") == checksum and sliced.get("unchanged"),
         "Slicing did not confirm the original SHA-256",
     )
     require(bool(sliced.get("plates")), "The slice returned no plates")
+    state = viewer_state(url)
+    require(
+        state["status"] == "sliced"
+        and state["current"]["sha256"] == checksum
+        and state["baseline"] is None,
+        "The installed plugin viewer did not publish the original sliced baseline",
+    )
+    require(
+        any(p["paths"] and p["heights"] for p in state["current"]["plates"]),
+        "The installed plugin viewer has no sliced toolpaths",
+    )
     plate = sliced["plates"][0]
     preview = await tool("preview_exact_layer", {"gcode_path": plate["gcode"], "layer": 1})
     require(
         any(c.get("type") == "image" for c in preview.get("content", [])),
         "The first-layer preview returned no image",
     )
+    require(viewer_state(url)["focus"]["layer"] == 1, "The viewer did not focus the first layer")
     require(sha256(model.read_bytes()).hexdigest() == checksum, "The copied input changed")
-    print(f"PASS — {PLUGIN}, connected MCP, inspection, real slice and layer image")
+    print(f"PASS — {PLUGIN}, connected MCP, one live viewer, real slice, layer image")
     print(f"Slice — {plate['estimated_time']}, {plate['grams']} g, {plate['layers']} layers")
 
 

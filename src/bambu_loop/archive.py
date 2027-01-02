@@ -84,10 +84,14 @@ def _model(archive, path):
     return root
 
 
-def _parts(archive, root, item, config, offset, warnings):
+def _parts(archive, root, item, config, offset, warnings, main=MAIN):
     """Expand component references inside this archive only, applying each transform once."""
     info = metadata(config)
-    name = info.get("name") or f"Object {item.attrib['objectid']}"
+    source_name = next(
+        (o.get("name") for o in root.iter(tag("object")) if o.get("id") == item.attrib["objectid"]),
+        None,
+    )
+    name = info.get("name") or source_name or f"Object {item.attrib['objectid']}"
     settings = {p.attrib["id"]: p for p in config.findall("part")}
     parts = []
 
@@ -116,7 +120,7 @@ def _parts(archive, root, item, config, offset, warnings):
         shape = triangle_mesh(mesh).apply_transform(transform)
         parts.append(Part(meta.get("name") or obj.get("name") or name, slot, shape))
 
-    visit(root, MAIN, item, offset, set())
+    visit(root, main, item, offset, set())
     if not parts:
         raise WorkspaceInputError("Build item has no model geometry.")
     return name, parts
@@ -153,16 +157,33 @@ def _layout(config):
 
 
 def _read(archive, path, digest):
-    if len(set(archive.namelist())) != len(archive.infolist()):
+    members = set(archive.namelist())
+    if len(members) != len(archive.infolist()):
         raise WorkspaceInputError("Duplicate 3MF archive members.")
-    settings = json.loads(archive.read(PROJECT_SETTINGS))
-    if not isinstance(settings, dict):
-        raise WorkspaceInputError("Missing Bambu Studio project settings.")
-    root = _model(archive, MAIN)
-    config = ET.fromstring(archive.read(MODEL_SETTINGS))
+    mains = [name for name in members if name.casefold() == MAIN.casefold()]
+    if len(mains) != 1 or mains[0] not in {MAIN, "3D/3dModel.model"}:
+        raise WorkspaceInputError("Missing or ambiguous 3MF main model.")
+    main = mains[0]
+    root = _model(archive, main)
+    has_model, has_settings = MODEL_SETTINGS in members, PROJECT_SETTINGS in members
+    warnings = []
+    if has_model != has_settings:
+        raise WorkspaceInputError("Incomplete Bambu Studio metadata. Save the project again.")
+    if has_settings:
+        settings = json.loads(archive.read(PROJECT_SETTINGS))
+        if not isinstance(settings, dict):
+            raise WorkspaceInputError("Missing Bambu Studio project settings.")
+        config = ET.fromstring(archive.read(MODEL_SETTINGS))
+    else:
+        settings = {}
+        config = ET.Element("config")
+        warnings.append(
+            "No saved Bambu Studio print profile. Geometry inspection only; "
+            "the displayed plate is assumed. Save a printer and process profile "
+            "in Bambu Studio before slicing or exporting print experiments."
+        )
     configs = {o.attrib["id"]: o for o in config.findall("object")}
     plates, placement = _layout(config)
-    warnings = []
     bed = _bed(settings, warnings)
     objects = []
     counts = Counter()
@@ -187,7 +208,13 @@ def _read(archive, path, digest):
             warnings.append(f"Skipped unprintable or unassigned build instance {pair}.")
             continue
         name, parts = _parts(
-            archive, root, item, configs.get(key, ET.Element("object")), origins[number], warnings
+            archive,
+            root,
+            item,
+            configs.get(key, ET.Element("object")),
+            origins[number],
+            warnings,
+            main,
         )
         objects.append(Instance(len(objects) + 1, name, number, parts))
     if not objects:

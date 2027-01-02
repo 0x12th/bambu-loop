@@ -98,7 +98,8 @@ def _objects(project, plate):
 
 
 class ProjectTools:
-    def __init__(self, workspace: Workspace):
+    def __init__(self, workspace: Workspace, viewer=None):
+        self.viewer = viewer
         self.workspace = workspace
         self._project: Project | None = None
         self._experiment: Experiment | None = None
@@ -114,11 +115,15 @@ class ProjectTools:
         return project
 
     def inspect_project(self, path: str) -> dict:
-        """Read the saved 3MF geometry and settings. Starts a fresh experiment."""
+        """Read 3MF geometry and any saved Studio settings. Starts a fresh experiment."""
+        if self.viewer:
+            self.viewer.inspecting()
         self._project = self._experiment = None
         project = read_project(self.workspace.input_file(path, ".3mf"))
         summary = _summary(project)
         self._project = project
+        if self.viewer:
+            self.viewer.show(project)
         return {
             "sha256": project.digest,
             "original_settings": {key: project.settings.get(key) for key in ORIGINAL_SETTINGS},
@@ -135,6 +140,8 @@ class ProjectTools:
         data = render_plate(
             _objects(project, plate), view=view, zoom=zoom, labels=labels, bed=project.bed
         )
+        if self.viewer:
+            self.viewer.show(project, focus={"plate": plate})
         return Image(data=data, format="png")
 
     def measure_object(
@@ -172,8 +179,19 @@ class ProjectTools:
 
     def set_experiment_setting(self, key: str, value: str) -> dict:
         """Stage a mechanical process setting in memory only. Reinspection clears pending edits."""
-        return self._changes().set_setting(key, value)
+        result = self._changes().set_setting(key, value)
+        if self.viewer:
+            self.viewer.show(
+                self._current(),
+                "pending" if result["pending_settings"] else "ready",
+                pending=result["pending_settings"],
+            )
+        return result
 
     def save_experiment(self, name: str) -> dict:
         """Write a separate 3MF in runtime output. Slice that copy to verify its settings."""
-        return self._changes().save(self.workspace.output, name)
+        result = self._changes().save(self.workspace.output, name)
+        if self.viewer and self.viewer.link.url:
+            saved = self.workspace.input_file(result["saved"], ".3mf", output_only=True)
+            self.viewer.show(read_project(saved), "saved", pending=result["changed_settings"])
+        return result

@@ -21,7 +21,7 @@ class Segment:
 
 
 @dataclass
-class _Layer:
+class Layer:
     height: float | None = None
     segments: list[Segment] = field(default_factory=list)
 
@@ -85,38 +85,34 @@ def _arc(start, end, values, clockwise, absolute_center, unit, offset):
     return points
 
 
-def layer_paths(text: str, layer: int | None = 1, z: float | None = None):
-    """Return XY extrusion segments, layer ordinal, nominal height and layer count.
+def all_layer_paths(text: str) -> list[Layer]:
+    """Parse all marked Bambu layers once, retaining nominal heights and extrusion tools.
 
-    Layer and Z selectors use Bambu's explicit comments, so travel lifts and
-    startup extrusion do not become model layers. Z selects the closest marked
-    height. G2/G3 are tessellated for display. This is a path preview, with no
-    temperature, pressure, deposited volume or firmware-condition simulation.
+    XY arcs and coordinate modes use the same interpretation as the PNG preview.
+    StringIO avoids allocating a second list containing every G-code source line.
     """
-    if layer is not None and (
-        isinstance(layer, bool) or not math.isfinite(layer) or int(layer) != layer or layer < 1
-    ):
-        raise ValueError("Layer must be a positive 1-based integer")
-    if z is not None and (not math.isfinite(z) or z < 0):
-        raise ValueError("Layer height must be finite and nonnegative")
-    marked = any(line.strip().upper() == "; CHANGE_LAYER" for line in text.splitlines())
-    layers: list[_Layer] = []
+    marked = False
+    layers: list[Layer] = []
     current = None
     position = [0.0, 0.0, 0.0]
     offset = [0.0, 0.0, 0.0]
     absolute, absolute_e, absolute_center = True, True, False
     unit, plane, tool = 1.0, "G17", 0
     extruders = {0: 0.0}
-    for raw in text.splitlines():
+    for raw in io.StringIO(text):
         line = raw.strip()
         if line.startswith(("; MACHINE_END_GCODE_START", "; EXECUTABLE_BLOCK_END")):
             current = None
         if line.upper() == "; CHANGE_LAYER":
-            current = _Layer()
+            if not marked:
+                # Explicit change markers take precedence over ordinal comments.
+                layers.clear()
+                marked = True
+            current = Layer()
             layers.append(current)
         match = _LAYER.match(line)
         if match and not marked:
-            current = _Layer()
+            current = Layer()
             layers.append(current)
         match = _HEIGHT.match(line)
         if match and current is not None:
@@ -173,6 +169,24 @@ def layer_paths(text: str, layer: int | None = 1, z: float | None = None):
                     Segment(a, b, tool) for a, b in zip(points, points[1:]) if a != b
                 )
             position = end
+    return layers
+
+
+def layer_paths(text: str, layer: int | None = 1, z: float | None = None):
+    """Return XY extrusion segments, layer ordinal, nominal height and layer count.
+
+    Layer and Z selectors use Bambu's explicit comments, so travel lifts and
+    startup extrusion do not become model layers. Z selects the closest marked
+    height. G2/G3 are tessellated for display. This is a path preview, with no
+    temperature, pressure, deposited volume or firmware-condition simulation.
+    """
+    if layer is not None and (
+        isinstance(layer, bool) or not math.isfinite(layer) or int(layer) != layer or layer < 1
+    ):
+        raise ValueError("Layer must be a positive 1-based integer")
+    if z is not None and (not math.isfinite(z) or z < 0):
+        raise ValueError("Layer height must be finite and nonnegative")
+    layers = all_layer_paths(text)
     if not layers:
         return [], 1, 0.0, 0
     if z is not None and layer is None:

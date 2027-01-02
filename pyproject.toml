@@ -1,6 +1,6 @@
 [project]
 name = "bambu-loop"
-version = "0.2.0"
+version = "0.3.0"
 description = "Local MCP tools for 3D assembly review and exact 3MF slicing with Bambu Studio."
 readme = "README.md"
 license = "Apache-2.0"

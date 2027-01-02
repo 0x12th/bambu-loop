@@ -1,7 +1,7 @@
 "use strict";
 
 // Shared source-mesh renderer for the local viewer and the public sample.
-globalThis.LoopRenderer = (canvas, gl) => {
+globalThis.LoopRenderer = (canvas, gl, studioLighting = false) => {
   const G = globalThis.LoopGeometry;
   const vertices = {}, buffers = {};
   let program, uniforms, positionAttribute, normalAttribute, contactBuffer;
@@ -22,7 +22,7 @@ globalThis.LoopRenderer = (canvas, gl) => {
       varying vec3 surfaceNormal;
       void main() {
         gl_Position = projection * view * model * vec4(position, 1.0);
-        surfaceNormal = mat3(model) * normal;
+        surfaceNormal = ${studioLighting ? "mat3(view) *" : ""} mat3(model) * normal;
       }
     `));
     gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
@@ -33,7 +33,17 @@ globalThis.LoopRenderer = (canvas, gl) => {
         vec3 n = normalize(surfaceNormal);
         float light = .51 + .36 * max(dot(n, normalize(vec3(.4, -.6, 1.))), 0.)
           + .13 * abs(dot(n, normalize(vec3(-.6, .4, .5))));
-        gl_FragColor = vec4(color * light, 1.);
+        if (${studioLighting ? "true" : "false"}) {
+          vec3 key = normalize(vec3(-.6,.8,.55));
+          float diffuse = max(dot(n, key), 0.);
+          float rim = pow(1. - abs(n.z), 3.);
+          float gloss = pow(max(dot(n, normalize(key + vec3(0.,0.,1.))),0.), 18.);
+          vec3 fill = vec3(.09,.10,.12) * (.55 + .45 * n.y);
+          gl_FragColor = vec4(color * (.36 + .57 * diffuse + .13 * n.y)
+            + fill + vec3(.14 * gloss + .08 * rim), 1.);
+        } else {
+          gl_FragColor = vec4(color * light, 1.);
+        }
       }
     `));
     gl.linkProgram(program);

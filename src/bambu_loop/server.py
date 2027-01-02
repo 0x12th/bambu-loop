@@ -6,6 +6,7 @@ import sys
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
+from .live_view import LiveView
 from .project import ProjectTools
 from .slicing import SliceTools
 from .workspace import Workspace
@@ -17,6 +18,9 @@ def create_server(workspace: Workspace, *, play: bool = False, assembly: bool = 
         instructions=(
             "Local slicer and preview. Inputs must be inside the configured read-only "
             "workspace or output; no hardware control. Exact slicing does not reconstruct the input 3MF."
+            " Call open_viewer first whenever using Bambu Loop. Immediately show viewer_url "
+            "using open_in_codex with placement right and a browser target. Reuse that tab. "
+            "If already using a tool, its viewer_url is the same. Never open an external browser."
             + (
                 " For PLAY model requests referring to a point or part, call play_status first. "
                 "Use only active_selection to resolve the current click, including references "
@@ -32,8 +36,11 @@ def create_server(workspace: Workspace, *, play: bool = False, assembly: bool = 
             )
         ),
     )
-    project = ProjectTools(workspace)
-    slicing = SliceTools(workspace)
+    mode = "assembly" if assembly else "play" if play else "project"
+    viewer = LiveView(mode)
+    app.tool()(viewer.open_viewer)
+    project = ProjectTools(workspace, viewer if mode == "project" else None)
+    slicing = SliceTools(workspace, viewer if mode == "project" else None)
     for tool in (
         project.inspect_project,
         project.preview_plate,
@@ -44,23 +51,25 @@ def create_server(workspace: Workspace, *, play: bool = False, assembly: bool = 
         project.set_experiment_setting,
         project.save_experiment,
     ):
-        app.tool()(tool)
+        app.tool(
+            description=f"{tool.__doc__} First call open_viewer and show viewer_url on the right with open_in_codex."
+        )(viewer.tool(tool))
     if play:
         from .play import PlayTools
 
         loop = PlayTools(workspace)
         app.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))(
-            loop.play_status
+            viewer.tool(loop.play_status)
         )
-        app.tool()(loop.rebuild_play)
+        app.tool()(viewer.tool(loop.rebuild_play))
     if assembly:
         from .assembly import AssemblyTools
 
         cad = AssemblyTools(workspace)
         app.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))(
-            cad.assembly_status
+            viewer.tool(cad.assembly_status)
         )
-        app.tool()(cad.rebuild_assembly)
+        app.tool()(viewer.tool(cad.rebuild_assembly))
     return app
 
 
