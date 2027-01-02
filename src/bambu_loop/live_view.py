@@ -13,15 +13,11 @@ from .archive import Project, read_project
 from .project_view import add_slice, plate_number, project_model
 from .slicing import gcode_metrics
 from .viewer_bridge import ViewerLink
+from .workspace import file_stamp
 
 
 def _json(value):
     return json.dumps(value, allow_nan=False, separators=(",", ":")).encode()
-
-
-def _stamp(path):
-    stat = path.stat()
-    return stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
 
 @dataclass
@@ -38,18 +34,18 @@ class Revision:
 
     def valid(self):
         try:
-            return all(_stamp(path) == stamp for path, stamp in self.files.items())
+            return all(file_stamp(path) == stamp for path, stamp in self.files.items())
         except OSError:
             return False
 
     @classmethod
     def from_project(cls, project):
-        revision = cls({}, {project.path: _stamp(project.path)})
+        revision = cls({}, {project.path: project.source_stamp or file_stamp(project.path)})
         revision.model = project_model(project, revision.store)
         return revision
 
     def sliced(self, plates):
-        files = {Path(p["gcode"]): _stamp(Path(p["gcode"])) for p in plates}
+        files = {Path(p["gcode"]): file_stamp(Path(p["gcode"])) for p in plates}
         result = Revision(deepcopy(self.model), self.files | files, self.assets.copy())
         add_slice(result.model, plates, result.store)
         return result
@@ -66,7 +62,7 @@ class LiveView:
 
     def publish(self, status, current=None, *, focus=None, pending=None):
         self.current = current
-        if current and status in {"ready", "sliced"}:
+        if current and current.valid() and status in {"ready", "sliced"}:
             if not self.baseline or (
                 self.baseline.model["sha256"] == current.model["sha256"] and status == "sliced"
             ):
@@ -153,8 +149,20 @@ class LiveView:
 
         return run
 
+    def _focus(self, path: Path, focus: dict) -> bool:
+        # A preview changes the view, never which two revisions are being compared.
+        public, current, baseline = self.snapshot
+        if not current or not current.valid():
+            return False
+        if path not in current.files:
+            if not baseline or path not in baseline.files or not baseline.valid():
+                return False
+            focus = {**focus, "variant": "baseline"}
+        self.snapshot = (dict(public, revision=uuid4().hex, focus=focus), current, baseline)
+        return True
+
     def show(self, project: Project, status="ready", *, focus=None, pending=None):
-        if not self.link.url:
+        if not self.link.url or (focus and self._focus(project.path, focus)):
             return
         current = self.current
         if (
@@ -192,24 +200,27 @@ class LiveView:
     def finish_slice(self, path: Path, digest: str, plates: list[dict]):
         source = self.current or Revision(
             dict(name=path.name, sha256=digest, printer=None, process=None, warnings=[], plates=[]),
-            {path: _stamp(path)},
+            {path: file_stamp(path)},
         )
         self.publish("sliced", source.sliced(plates))
 
     def layer(self, path: Path, index: int):
-        revision = next(
-            (v for v in (self.current, self.baseline) if v and path in v.files and v.valid()), None
-        )
-        if not revision:
-            revision = Revision(
-                dict(
-                    name=path.name,
-                    sha256=sha256(path.read_bytes()).hexdigest(),
-                    printer=None,
-                    process=None,
-                    warnings=[],
-                    plates=[],
-                ),
-                {},
-            ).sliced([gcode_metrics(path)])
-        self.publish("sliced", revision, focus={"plate": plate_number(path), "layer": index})
+        focus = {"plate": plate_number(path), "layer": index}
+        if self._focus(path, focus):
+            return
+        if any(v and path in v.files for v in (self.current, self.baseline)):
+            # An outdated known result cannot become a fresh standalone slice.
+            self.publish("stale")
+            return
+        revision = Revision(
+            dict(
+                name=path.name,
+                sha256=sha256(path.read_bytes()).hexdigest(),
+                printer=None,
+                process=None,
+                warnings=[],
+                plates=[],
+            ),
+            {},
+        ).sliced([gcode_metrics(path)])
+        self.publish("sliced", revision, focus=focus)

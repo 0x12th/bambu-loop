@@ -7,6 +7,11 @@ from pathlib import Path
 from mcp.server.mcpserver.exceptions import ToolError
 
 
+def file_stamp(path: Path) -> tuple[int, ...]:
+    stat = path.stat()
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
 class WorkspaceInputError(ToolError, ValueError):
     """A validation error safe to report to both MCP and Python callers."""
 

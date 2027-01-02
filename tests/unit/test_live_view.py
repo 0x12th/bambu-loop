@@ -127,3 +127,59 @@ def test_stale_slice_cannot_be_served(live):
     assert read(viewer)["focus"] == {"plate": 1, "layer": 1}
     plate.unlink()
     assert read(viewer)["status"] == "stale"
+
+
+def test_original_layer_preview_keeps_both_models_and_their_paths(live):
+    viewer, project, path = live
+    viewer.tool(project.inspect_project)(path)
+
+    def sliced(source, run):
+        plate = project.workspace.output / run / "plate_1.gcode"
+        plate.parent.mkdir()
+        plate.write_text("M83\n; CHANGE_LAYER\n; Z_HEIGHT: .2\nG1 X8 Y3 E1\n")
+        digest = viewer.current.model["sha256"]
+        viewer.start_slice(source, digest)
+        viewer.finish_slice(source, digest, [{"gcode": str(plate)}])
+        return plate
+
+    original = sliced(Path(path), "original")
+    project.set_experiment_setting("wall_loops", "4")
+    variant = Path(project.save_experiment("variant")["saved"])
+    changed = sliced(variant, "changed")
+    comparison = read(viewer)
+    viewer.layer(original, 1)
+    state = read(viewer)
+    assert state["current"] == comparison["current"]
+    assert state["baseline"] == comparison["baseline"]
+    assert state["focus"] == {"variant": "baseline", "plate": 1, "layer": 1}
+    viewer.layer(changed, 1)
+    assert read(viewer)["current"] == comparison["current"]
+    assert read(viewer)["focus"] == {"plate": 1, "layer": 1}
+    project.preview_plate()
+    assert read(viewer)["focus"] == {"plate": 1, "variant": "baseline"}
+    assert read(viewer)["current"] == comparison["current"]
+
+
+def test_replacement_during_inspection_never_marks_old_geometry_ready(live):
+    from bambu_loop.archive import read_project
+
+    viewer, _, path = live
+    original = read_project(Path(path))
+    replacement = Path(path).with_name("replacement.3mf")
+    fixture(replacement, items='<item objectid="11" transform="1 0 0 0 1 0 0 0 1 80 30 1"/>')
+    replacement.replace(path)
+    viewer.show(original)
+    assert read(viewer)["status"] == "stale"
+    assert read(viewer)["current"] is None
+    viewer.show(read_project(Path(path)))
+    assert read(viewer)["status"] == "ready"
+    assert read(viewer)["current"]["sha256"] != original.digest
+
+
+def test_plate_preview_does_not_clear_staged_changes(live):
+    viewer, project, path = live
+    viewer.tool(project.inspect_project)(path)
+    project.set_experiment_setting("wall_loops", "4")
+    project.preview_plate()
+    assert read(viewer)["status"] == "pending"
+    assert read(viewer)["pending"] == {"wall_loops": "4"}

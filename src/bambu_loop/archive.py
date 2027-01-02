@@ -15,7 +15,7 @@ import numpy as np
 import trimesh
 
 from .model_xml import PRODUCTION, metadata, tag, triangle_mesh
-from .workspace import WorkspaceInputError
+from .workspace import WorkspaceInputError, file_stamp
 
 MAIN = "3D/3dmodel.model"
 MODEL_SETTINGS = "Metadata/model_settings.config"
@@ -62,6 +62,7 @@ class Project:
     plates: dict[int, str]
     objects: list[Instance]
     warnings: list[str]
+    source_stamp: tuple[int, ...] | None = None
 
 
 def _transform(element):
@@ -223,10 +224,14 @@ def _read(archive, path, digest):
 
 
 def read_project(path: Path) -> Project:
+    # Capture identity before reading. Studio can replace the archive while we parse it.
+    stamp = file_stamp(path)
     data = path.read_bytes()
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            return _read(archive, path, sha256(data).hexdigest())
+            project = _read(archive, path, sha256(data).hexdigest())
+            project.source_stamp = stamp
+            return project
     except WorkspaceInputError:
         raise
     except (ValueError, KeyError, TypeError, ET.ParseError, zipfile.BadZipFile) as exc:

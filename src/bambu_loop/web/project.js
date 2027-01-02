@@ -130,11 +130,15 @@
       context.textAlign = "center"; context.fillText(t("noPaths"), width / 2, height / 2);
     }
   }
-  function updateLayer() {
+  function updateLayer(explicit = false) {
     const plate = selectedPlate(), heights = plate?.heights || [];
     selectedLayer = Math.max(1, Math.min(selectedLayer, Math.max(1, heights.length)));
-    selectedHeight = heights[selectedLayer - 1] ?? selectedHeight;
-    if (heights.length) selectedHeightKnown = true;
+    // Keep the requested Z across comparisons to avoid rounding it on every switch.
+    const displayedHeight = heights[selectedLayer - 1];
+    if (displayedHeight != null && (explicit || !selectedHeightKnown)) {
+      selectedHeight = displayedHeight;
+      selectedHeightKnown = true;
+    }
     const raw = encodedPaths[selectedLayer - 1];
     if (raw) {
       const bytes = Uint8Array.from(atob(raw), value => value.charCodeAt(0));
@@ -149,7 +153,7 @@
     $("layer").max = Math.max(1, heights.length);
     $("layer").value = selectedLayer;
     $("layerValue").textContent = `${selectedLayer} / ${heights.length}`;
-    $("height").textContent = `Z ${number(selectedHeight)} ${t("mm")}`;
+    $("height").textContent = displayedHeight == null ? "" : `Z ${number(displayedHeight)} ${t("mm")}`;
     if (!pathsFramed && segments.length) framePaths();
     invalidate();
   }
@@ -184,7 +188,7 @@
     const epoch = ++assetEpoch, model = selectedModel(), plate = selectedPlate();
     if (["stale", "error"].includes(state?.status)) return;
     if (!model || !plate) return;
-    const nextScene = plate.scene || null, nextPaths = plate.paths || null;
+    const nextScene = plate.scene || null, nextPaths = plate.heights.length ? plate.paths : null;
     const newGeometry = geometryKey !== `${variant}:${plateNumber}`;
     const newPlate = geometryKey && Number(geometryKey.split(":").at(-1)) !== plateNumber;
     const oldPaths = pathsID;
@@ -211,7 +215,7 @@
         modelFit = fitFactor();
         distance = Math.max(1, ...bounds.size) * modelFit;
       }
-      updateLayer();
+      updateLayer(Boolean(focus?.layer));
       $("layer").disabled = false;
       const forced = focus ? (focus.layer ? "layers" : "model") : null;
       changeMode(forced || (autoLayers && nextPaths && nextPaths !== oldPaths ? "layers" : mode));
@@ -259,7 +263,8 @@
       item.className = "metric"; label.textContent = t(key); strong.textContent = value; item.append(label, strong); return item;
     }));
     $("metrics").hidden = !model;
-    $("revision").textContent = model?.sha256 ? `3MF · ${model.sha256.slice(0, 10)}` : "";
+    const format = model?.name.toLowerCase().endsWith(".gcode") ? "G-code" : "3MF";
+    $("revision").textContent = model?.sha256 ? `${format} · ${model.sha256.slice(0, 10)}` : "";
     const pending = Object.entries(variant === "current" && state?.pending || {});
     $("changes").replaceChildren(...pending.flatMap(([key, value]) => {
       const name = document.createElement("dt"), result = document.createElement("dd");
@@ -278,11 +283,13 @@
     const changed = next.revision !== lastRevision;
     if (!changed && !retryAssets) return;
     lastRevision = next.revision;
-    if (!state[variant]) variant = "current";
+    // Keep a manual comparison between calls, then follow the next tool result.
+    if (!state[variant] || (changed && state.status !== "inspecting")) variant = "current";
     let focus = null;
     if (changed && state.focus && focusRevision !== state.revision) {
       focus = state.focus; focusRevision = state.revision;
-      variant = "current"; plateNumber = focus.plate;
+      variant = focus.variant === "baseline" && state.baseline ? "baseline" : "current";
+      plateNumber = focus.plate;
     }
     fillPlates(Boolean(focus)); metadata();
     if (changed) $("updated").textContent = `${t("updated")} ${new Date().toLocaleTimeString(ru ? "ru" : "en", { hour: "2-digit", minute: "2-digit" })}`;
@@ -328,7 +335,7 @@
   });
   $("plate").addEventListener("change", () => { plateNumber = Number($("plate").value); manualPlate = true; pathsFramed = false; metadata(); loadView(); });
   for (const key of ["model", "layers"]) $(key).addEventListener("click", () => { setError(""); changeMode(key); });
-  $("layer").addEventListener("input", () => { selectedLayer = Number($("layer").value); try { updateLayer(); } catch { setError(t("loadError")); } });
+  $("layer").addEventListener("input", () => { selectedLayer = Number($("layer").value); try { updateLayer(true); } catch { setError(t("loadError")); } });
   $("resetView").addEventListener("click", resetView);
 
   for (const canvas of [modelCanvas, pathsCanvas]) {

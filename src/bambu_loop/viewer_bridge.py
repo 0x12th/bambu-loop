@@ -6,6 +6,7 @@ JSON snapshots over inherited pipes. Never unpickle messages across this boundar
 
 import os
 import re
+import signal
 import subprocess
 import threading
 from contextlib import ExitStack
@@ -42,9 +43,16 @@ def run_with_viewer(command: list[str], env: dict, mode: str):
         fds = (receive.fileno(), send.fileno())
         env["BAMBU_LOOP_PIPES"] = ",".join(map(str, fds))
         child = subprocess.Popen(command, env=env, pass_fds=fds)
-        receive.close()
-        send.close()
         try:
+            if threading.current_thread() is threading.main_thread():
+
+                def terminate(signum, _frame):
+                    raise SystemExit(128 + signum)
+
+                previous = signal.signal(signal.SIGTERM, terminate)
+                stack.callback(signal.signal, signal.SIGTERM, previous)
+            receive.close()
+            send.close()
             try:
                 start = responses.recv_bytes(16)
             except EOFError:
@@ -83,7 +91,11 @@ def run_with_viewer(command: list[str], env: dict, mode: str):
         finally:
             if child.poll() is None:
                 child.terminate()
-                child.wait()
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait()
 
 
 class ViewerLink:
@@ -118,6 +130,10 @@ class ViewerLink:
         try:
             while True:
                 key = requests.recv_bytes(64).decode("ascii")
-                responses.send_bytes(snapshot(key))
+                try:
+                    data = snapshot(key)
+                except (ValueError, TypeError):
+                    data = b""
+                responses.send_bytes(data)
         except (OSError, EOFError):
             return

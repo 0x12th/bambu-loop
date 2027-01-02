@@ -180,7 +180,20 @@ async function main() {
     await waitName("changed.3mf");
     await page.waitForFunction(value => Number(document.getElementById("layer").max) === value, after.count);
     assert.equal(await page.locator("#current").getAttribute("aria-pressed"), "true");
+    assert.equal(Number(await page.locator("#layer").getAttribute("max")), after.count);
+    await page.waitForFunction(value => Number(document.getElementById("layer").value) === value, selected);
     await snap("comparison-light");
+
+    // MCP preview calls should only move focus, including back to the original slice.
+    for (const [run, name, ordinal] of [[before, "original.3mf", layer], [after, "changed.3mf", selected]]) {
+      const shown = await client.rawTool("preview_exact_layer", { gcode_path: run.plate.gcode, layer: ordinal });
+      assert.ok(!shown.isError);
+      await waitName(name);
+      await page.waitForFunction(value => Number(document.getElementById("layer").value) === value, ordinal);
+      const refreshed = await state();
+      assert.deepEqual(refreshed.current, inspectedState.current);
+      assert.deepEqual(refreshed.baseline, inspectedState.baseline);
+    }
 
     for (const colorScheme of ["dark", "light"]) {
       await page.emulateMedia({ colorScheme });
@@ -191,6 +204,13 @@ async function main() {
       assert.ok(await page.locator("#error").isHidden());
       await snap(`comparison-320-${colorScheme}`);
     }
+    // A user can stay on the original between operations. The next tool result
+    // should make its current project visible without another click.
+    await page.click("#baseline");
+    await waitName("original.3mf");
+    await client.tool("inspect_project", { path: files[1] });
+    await waitName("changed.3mf");
+    assert.equal(await page.locator("#current").getAttribute("aria-pressed"), "true");
     await fs.writeFile(files[1], originals[0]);
     await page.waitForFunction(() => document.getElementById("status").classList.contains("error") && !document.getElementById("error").hidden);
     assert.equal((await state()).status, "stale");
