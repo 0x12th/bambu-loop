@@ -26,7 +26,13 @@ Run the MCP integration smoke test with an existing Bambu Studio 3MF
 uv run --locked python tests/integration/smoke.py /absolute/path/to/model.3mf
 ```
 
-It checks the exposed tool set, object measurements, geometric risk reporting, both previews, real CLI slicing, rejection of out-of-workspace files and SHA-256 equality. The output lives in a temporary directory. Add `--experiment` for an unsliced project to exercise all eight tools. It changes the wall count in a new 3MF, checks that the rest of the archive retains its content and verifies the new wall count with a second Studio slice.
+It checks the exposed tool set, object measurements, geometric risk reporting, both previews, real CLI slicing, rejection of out-of-workspace files and SHA-256 equality. The output lives in a temporary directory. Add `--experiment` for an unsliced project to exercise all nine tools. It changes the wall count in a new 3MF, checks that the rest of the archive retains its content and verifies the new wall count with a second Studio slice.
+
+To check automatic updates in a single document, use two distinct Studio projects for the same part with Chrome and Playwright installed. The test makes temporary copies. It checks rotation, layer selection, comparison by Z, a 320 px viewport, both themes, stale data and reset. Set `PROJECT_SHOTS` to a private screenshot directory if needed.
+
+```sh
+node tests/integration/project.cjs /absolute/path/to/original.3mf /absolute/path/to/variant.3mf
+```
 
 For a known reference, pin the expected estimates. The example below uses the PLAY Fit reference. Estimates can change between Studio releases.
 

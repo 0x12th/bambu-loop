@@ -50,7 +50,9 @@ Open a **new Codex session in the folder containing your 3MF**. On first use, `u
 
 > Inspect bracket.3mf, slice the original without rearranging it, and show me layer 1. Confirm the file stayed unchanged.
 
-The plugin includes [eight MCP tools](docs/tools.md) and a skill for trusted CadQuery projects. To try point-and-edit without sharing a personal model, [build Pocket Control locally](examples/pocket-control/). For other MCP clients, [run the server from a checkout](docs/tools.md#run-from-source).
+In Codex Desktop the skill opens a live viewer in the right panel before working. Rotate the model, then scrub the layers of the actual G-code. Compare the original with the current variant at the closest available Z height. The same tab follows each tool call. A mesh-only 3MF can be viewed without a print profile.
+
+The plugin includes [nine MCP tools](docs/tools.md) and a skill for trusted CadQuery projects. To try point-and-edit without sharing a personal model, [build Pocket Control locally](examples/pocket-control/). For other MCP clients, [run the server from a checkout](docs/tools.md#run-from-source).
 
 ## From a point to a new 3MF
 

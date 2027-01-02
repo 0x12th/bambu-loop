@@ -1,7 +1,7 @@
 {
   "name": "bambu-loop",
-  "version": "0.2.0",
-  "description": "Inspect a 3MF, change a part at a selected point and compare real Bambu Studio slices on macOS.",
+  "version": "0.3.0",
+  "description": "View a 3MF in the Codex side panel, compare real Studio slices and edit trusted CAD assemblies.",
   "author": {
     "name": "Bambu Loop contributors"
   },
@@ -12,8 +12,8 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Bambu Loop",
-    "shortDescription": "Inspect 3MF projects and verify 3D edits in Bambu Studio",
-    "longDescription": "Point at a part in the local viewer, edit its CadQuery source with Codex, and compare slices on the original print profile. Requires macOS, uv and Bambu Studio.",
+    "shortDescription": "Live 3MF models and G-code in the Codex side panel",
+    "longDescription": "Open Bambu Loop to see your model on the right as Codex works. Rotate the model, scrub actual extrusion paths and compare two revisions at the same height. Supports trusted CadQuery assemblies. Requires macOS, uv and Bambu Studio.",
     "developerName": "Bambu Loop contributors",
     "category": "Productivity",
     "brandColor": "#00873C",

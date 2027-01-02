@@ -12,13 +12,13 @@ Look for `installed: true`, `enabled: true` and the GitHub URL in `marketplaceSo
 
 ## Existing projects
 
-The [MCP configuration](../plugins/bambu-loop/.mcp.json) starts `uvx` with a pinned Git commit in the current Codex workspace. It provides [eight tools](tools.md). Version 0.2.0 reads Bambu projects and renders previews in the plugin process. Its Python dependencies come from PyPI. The first launch needs network access to retrieve the package and dependencies. Studio runs in the local network-denied process group after installation. Keep your original 3MF inside the workspace. A geometry-only 3MF needs a saved Bambu Studio profile first.
+The [MCP configuration](../plugins/bambu-loop/.mcp.json) starts `uvx` with a pinned Git commit in the current Codex workspace. It provides [nine tools](tools.md). Version 0.3.0 reads Bambu projects and renders previews in the plugin process. Its Python dependencies come from PyPI. The first launch needs network access to retrieve the package and dependencies. Studio runs in the local network-denied process group after installation. Keep your original 3MF inside the workspace. The skill calls `open_viewer` and asks Codex to show the returned browser URL on the right before analysis. Repeated calls reuse the same local session. The panel updates after each operation without reloading. A headless client can still consume PNGs. Geometry-only millimetre 3MFs can be inspected without a profile. Save a Bambu Studio profile before slicing.
 
 To confirm everything works with a real file and no model turn, run the [plugin smoke test](verification.md#installed-codex-plugin).
 
 ## Source edits
 
-The [workspace skill](../plugins/bambu-loop/skills/bambu-loop/SKILL.md) can launch a viewer, read a point and run one rebuild at a time for a trusted [CadQuery project](cadquery.md). That execution is opt-in. The eight ordinary MCP tools never run a project's Python code.
+The [workspace skill](../plugins/bambu-loop/skills/bambu-loop/SKILL.md) can launch a viewer, read a point and run one rebuild at a time for a trusted [CadQuery project](cadquery.md). That execution is opt-in. The nine ordinary MCP tools never run a project's Python code.
 
 Open the folder containing `loop.json`. Tell Codex which CadQuery interpreter to use. For example, replace the path below with the one from your own setup.
 

@@ -1,9 +1,10 @@
 # MCP tools and configuration
 
-The default server exposes eight tools and executes no project source code.
+The default server exposes nine tools and executes no project source code.
 
 | Tool | Purpose |
 | --- | --- |
+| `open_viewer` | Start or reuse the private live viewer and return its URL. Use `reset=true` to clear the comparison for an unrelated 3MF. |
 | `inspect_project` | Read model objects, embedded settings and the input SHA-256. |
 | `preview_plate` | Render the inspected geometry and layout. |
 | `measure_object` | Measure geometry and an optional cross section. |
@@ -13,7 +14,11 @@ The default server exposes eight tools and executes no project source code.
 | `set_experiment_setting` | Change a permitted mechanical slicing setting in memory. |
 | `save_experiment` | Export pending changes to a separate unsliced 3MF in the runtime directory. |
 
-Start with `inspect_project` on a Bambu Studio 3MF. It reads embedded settings, model geometry and plate assignments directly. When matching system presets are available, the summary also shows differences from them. The file stays authoritative. Each inspection discards pending experiment edits. If the file changes on disk, inspect it again.
+Start with `open_viewer`. The Codex skill opens the resulting URL in one visible right-hand browser panel. Other clients can display that same URL. Tool discovery alone opens no listening socket. A direct tool call also starts the viewer. Structured dictionary results carry `viewer_url` and an instruction for the host, while image results keep their PNG format. If the host cannot bind loopback the URL is null.
+
+The viewer belongs to the MCP process and expires with it. Its launcher serves only loopback HTTP. The isolated 3MF worker answers requests over inherited pipes with the current state or a known geometry or path snapshot. It never accepts a path or a browser command. The first 3MF is the reference. Each inspection, experiment, slice or preview updates the same view. A changed input or generated G-code invalidates the displayed result until the next inspection or slice. Layer positions come from the G-code, with illustrative line widths.
+
+Use `inspect_project` on a Bambu Studio 3MF. It reads embedded settings, model geometry and plate assignments directly. When matching system presets are available, the summary also shows differences from them. The file stays authoritative. Each inspection discards pending experiment edits. If the file changes on disk, inspect it again.
 
 - **Geometry** — Choose an object by its 1-based ID or a unique name. Use `part` to measure a single component. Positions are local to the plate. The preview shows the model meshes and their assigned colours. It omits slicer modifiers and negative volumes and reports those omissions in the inspection warnings.
 - **Measurements** — Set `z` in millimetres for a cross section. The wall check samples horizontal sections and gaps between boundary rings. It can miss narrow features. The risk check estimates bed contact and aspect ratio. Neither check establishes physical fit or adhesion.
