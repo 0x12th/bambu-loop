@@ -7,7 +7,7 @@
         "--python",
         "3.13",
         "--from",
-        "git+https://github.com/0x12th/bambu-loop.git@2cb941c605c0f8b0fdcf0fa215d3d36c674f90c6",
+        "git+https://github.com/0x12th/bambu-loop.git@8453bd3c9def291d1be5749e0b259f974e5f61b2",
         "bambu-loop",
         "."
       ],
